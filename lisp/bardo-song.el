@@ -4,7 +4,7 @@
 
 ;;; Commentary:
 ;; The bard asks concione what there is, (catalog), and the verbs of each object, (verbs
-;; OBJECT): what each says of itself carries the declarations of the types it uses.  So it
+;; OBJECT :at BRANCH), at the branch that who calls it says: what each says of itself carries the declarations of the types it uses.  So it
 ;; knows the types of each context, without reading a repository, and tells of them, one line
 ;; each, to be read back:
 ;;
@@ -104,40 +104,76 @@ Each once, in the order they come."
     (`(err ,reason) (format "%S" reason))
     (_ (format "%S" result))))
 
-(defun bardo-plan (concione)
+(defun bardo--fail (text code)
+  "The plan that says TEXT and ends with CODE."
+  (list (sinopia-effect-say (concat text "\n")) (sinopia-effect-exit code)))
+
+(defun bardo-plan (concione at)
   "The plan that asks CONCIONE, the command, of the types of the others.
-Then it sings them."
-  (let ((fail (lambda (text) (list (sinopia-effect-say (concat text "\n")) (sinopia-effect-exit 1)))))
-    (list
-     (sinopia-effect-ask
-      (list concione "(catalog)")
-      (lambda (result)
-        (pcase result
-          (`(ok ,text)
-           (named-let each ((objects (seq-keep (lambda (value) (pcase value (`(object ,name ,_) name)))
-                                               (bardo--lines text)))
-                            (sung nil))
-             (if (null objects)
-                 (list (sinopia-effect-out
-                        (mapconcat (lambda (line) (format "%S\n" line)) (bardo-song (reverse sung) bardo-types) "")))
-               (list (sinopia-effect-ask
-                      (list concione (format "(verbs %s)" (car objects)))
-                      (lambda (result)
-                        (pcase result
-                          (`(ok ,text) (each (cdr objects) (cons (cons (car objects) (bardo--types-of text)) sung)))
-                          (_ (funcall fail (format "[ERROR] concione does not say the verbs of %s: %s"
-                                                   (car objects) (bardo--why result)))))))))))
-          (_ (funcall fail (format "[ERROR] concione does not say what there is: %s" (bardo--why result))))))))))
+Then it sings them.  AT is an alist from the name of an object to the branch at
+which it is asked; an object that has none is not asked, and that is said."
+  (list
+   (sinopia-effect-ask
+    (list concione "(catalog)")
+    (lambda (result)
+      (pcase result
+        (`(ok ,text)
+         (let* ((objects (seq-keep (lambda (value) (pcase value (`(object ,name ,_) name)))
+                                   (bardo--lines text)))
+                (unknown (seq-find (lambda (name) (not (memq name objects))) (seq-map #'car at))))
+           (if unknown
+               (bardo--fail (format "bardo: --at %s: not in the catalog" unknown) 2)
+             (bardo--ask concione at objects nil))))
+        (_ (bardo--fail (format "[ERROR] concione does not say what there is: %s" (bardo--why result)) 1)))))))
+
+(defun bardo--ask (concione at objects sung)
+  "The plan that asks CONCIONE the types of OBJECTS, each at its branch in AT.
+Then it sings them, after those of SUNG, the ones asked already, last first."
+  (pcase objects
+    ('nil (list (sinopia-effect-out
+                 (mapconcat (lambda (line) (format "%S\n" line)) (bardo-song (reverse sung) bardo-types) ""))))
+    (`(,object . ,others)
+     (pcase (alist-get object at)
+       ('nil (cons (sinopia-effect-say (format "bardo: no --at for %s: it is not asked\n" object))
+                   (bardo--ask concione at others sung)))
+       (branch
+        (list (sinopia-effect-ask
+               (list concione (format "(verbs %s :at %S)" object branch))
+               (lambda (result)
+                 (pcase result
+                   (`(ok ,text)
+                    (bardo--ask concione at others (cons (cons object (bardo--types-of text)) sung)))
+                   (_ (bardo--fail (format "[ERROR] concione does not say the verbs of %s: %s"
+                                           object (bardo--why result))
+                                   1)))))))))))
 
 (defconst bardo-options
-  '((concione value "the command of concione"))
+  '((concione value "the command of concione")
+    (at values "OBJECT=BRANCH, the branch at which an object is asked; once for each object"))
   "The options of the bard.")
+
+(defun bardo--at (texts)
+  "The alist from an object to its branch that TEXTS say, each OBJECT=BRANCH.
+Nil if there is none, one is not so, or one object is said twice."
+  (let ((at (seq-map (lambda (text)
+                       (and (string-match "\\`\\([^=]+\\)=\\(.+\\)\\'" text)
+                            (cons (intern (match-string 1 text)) (match-string 2 text))))
+                     texts)))
+    (and (not (memq nil at))
+         (= (length (seq-uniq (seq-map #'car at))) (length at))
+         at)))
 
 (defun bardo-script (input)
   "The plan of the script bardo for INPUT."
-  (pcase (sinopia-try (lambda () (sinopia-flags-parse bardo-options (sinopia-script-input-argv input))))
-    (`(ok (,options nil)) (bardo-plan (or (alist-get 'concione options) "concione")))
-    (_ (list (sinopia-effect-say "usage: bardo [--concione CMD]\n") (sinopia-effect-exit 2)))))
+  (pcase (sinopia-try
+          (lambda ()
+            (pcase-let ((`(,options ,arguments)
+                         (sinopia-flags-parse bardo-options (sinopia-script-input-argv input))))
+              (list (or (alist-get 'concione options) "concione")
+                    (bardo--at (seq-keep (lambda (option) (and (eq (car option) 'at) (cdr option))) options))
+                    arguments))))
+    (`(ok (,concione ,(and at (pred identity)) nil)) (bardo-plan concione at))
+    (_ (bardo--fail "usage: bardo [--concione CMD] --at OBJECT=BRANCH..." 2))))
 
 (provide 'bardo-song)
 ;;; bardo-song.el ends here

@@ -12,7 +12,7 @@
     in
     {
       # Where (require 'bardo) finds the types, for the verbs of a context:
-      # concione.lib.verbs pkgs { …; loadPath = [ bardo.lib.lisp ]; }
+      # concione.lib.object pkgs { …; loadPath = [ bardo.lib.lisp ]; }
       lib.lisp = ./lisp;
 
       # bin/bardo: it asks the concione on the path of the types of the others, and sings them.

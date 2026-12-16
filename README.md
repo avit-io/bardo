@@ -22,12 +22,12 @@ si ripete e andrebbe detto qui.
 | `bardo-hostname`   | il nome di un host                                      |
 
 Sono dichiarazioni di `concione-type`, valori: un contesto le prende, non le riscrive. Con Nix,
-`loadPath = [ bardo.lib.lisp ]` in `concione.lib.verbs`.
+`loadPath = [ bardo.lib.lisp ]` in `concione.lib.object`.
 
 ## Il canto
 
 ```
-$ bardo
+$ bardo --at shop=main --at billing=main --at deploy=main
 (declares shop (environment (staging) (prod)))
 (common shop commit)
 (diverges billing ref)
@@ -45,7 +45,9 @@ $ bardo
 | `(again N CORPO (CONTESTO NOME)…)` | lo stesso tipo in N contesti, e non nel bardo: da dire qui  |
 | `(taken NOME N CONTESTO…)`    | quanti contesti prendono il tipo del bardo                       |
 
-Il bardo chiede a Concione, `(catalog)` e `(verbs OGGETTO)`, e a nessun altro; legge e basta.
+Il bardo chiede a Concione, `(catalog)` e `(verbs OGGETTO :at RAMO)`, e a nessun altro; legge e
+basta. Il ramo lo dice chi chiama, con `--at OGGETTO=RAMO`, una volta per oggetto: un oggetto
+senza ramo non si chiede, e il bardo lo dice sull'errore standard.
 `--concione CMD` dice quale Concione.
 
 ## Le prove
