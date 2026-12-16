@@ -37,6 +37,28 @@ login: no way into resourceGroups/shop/…: it takes an ECR registry, REGISTRY/N
 | `login` | `bardo-login`, il verbo; `bardo-way`, un modo di entrare in un posto | niente          |
 | `aws`   | `bardo-ecr`, `bardo-eks`                                            | `aws`           |
 | `azure` | `bardo-aks`                                                         | `az`            |
+| `prometheus` | `bardo-in-pod`, dove sta; `bardo-query`, una domanda; `bardo-horizon`, il verbo che dice quanto indietro arriva | `kubectl` |
+| `slo`   | `bardo-burn`, il budget speso; `bardo-busy`, `bardo-failing`, `bardo-slow`: traffico, errori e latenza di ogni servizio (RED) | niente |
+
+## Quanto budget resta
+
+Dove sta Prometheus è un valore, detto una volta; quali serie ci siano lo sa chi le registra. Una
+promessa del 99,9% ha un budget di 0.001:
+
+```elisp
+(defconst shop-prometheus
+  (bardo-in-pod "monitoring" "statefulset/prometheus" "prometheus"))
+
+(bardo-query shop-prometheus access "avg_over_time(checkout:errors:ratio[7d])"
+  (lambda (samples)
+    (concione-give (bardo-burn (cdar samples) 0.001))))
+```
+
+Con un errore dello 0,04% dà `(:burn 0.4 :left 0.6)`: speso il 40% del budget della settimana. Un campione
+che non è un numero, come `NaN` dove non c'è stato traffico, manca, e il budget è `nil`: non si sa, e non
+zero.
+
+## Come si dichiara un modulo
 
 Un modulo dice in [modules.nix](modules.nix) il suo Lisp, i programmi che esegue e i moduli che usa.
 `resolve` segue gli `uses` e dà a `lib.object` ciò che serve, una volta ciascuno. Un repository può
