@@ -5,6 +5,8 @@ let
     login = { lisp = ./login; programs = _: [ ]; uses = [ ]; };
     aws = { lisp = ./aws; programs = pkgs: [ pkgs.awscli2 ]; uses = [ modules.login ]; };
     azure = { lisp = ./azure; programs = pkgs: [ pkgs.azure-cli ]; uses = [ modules.login ]; };
+    prometheus = { lisp = ./prometheus; programs = pkgs: [ pkgs.kubectl ]; uses = [ ]; };
+    slo = { lisp = ./slo; programs = _: [ ]; uses = [ modules.prometheus ]; };
   };
 in
 {
