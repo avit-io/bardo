@@ -1,5 +1,33 @@
 {
   "nodes": {
+    "concione": {
+      "inputs": {
+        "nixpkgs": [
+          "concione",
+          "sinopia",
+          "nixpkgs"
+        ],
+        "ocra": [
+          "concione",
+          "sinopia",
+          "ocra"
+        ],
+        "sinopia": "sinopia"
+      },
+      "locked": {
+        "lastModified": 1797429482,
+        "narHash": "sha256-A94uQb+zWHSadeyTStC9syFWKDR51zpdwBLZ9NoL+9E=",
+        "owner": "avit-io",
+        "repo": "concione",
+        "rev": "0cc1a40ea04eb63cceb730c7c471979ff2443264",
+        "type": "github"
+      },
+      "original": {
+        "owner": "avit-io",
+        "repo": "concione",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1796759870,
@@ -34,11 +62,11 @@
     },
     "root": {
       "inputs": {
+        "concione": "concione",
         "nixpkgs": [
-          "sinopia",
+          "concione",
           "nixpkgs"
-        ],
-        "sinopia": "sinopia"
+        ]
       }
     },
     "sinopia": {
@@ -47,11 +75,11 @@
         "ocra": "ocra"
       },
       "locked": {
-        "lastModified": 1797357263,
-        "narHash": "sha256-x2/CWZy1vYpspbKc/b2qxH0laxsGXbj6b3pZUF+JPuI=",
+        "lastModified": 1797411585,
+        "narHash": "sha256-sON70s0UTjxLxaNoBKXRJ7lsO6qlQ1B2XtE6KI8hjeo=",
         "owner": "avit-io",
         "repo": "sinopia",
-        "rev": "2096fc15604ae6d6fab6a2d7e0c0d390eff65c02",
+        "rev": "eceb0d6d087e75a45f21f3c972045ae5cbf154a1",
         "type": "github"
       },
       "original": {

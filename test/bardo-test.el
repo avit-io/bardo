@@ -1,93 +1,66 @@
-;;; bardo-test.el --- The song of the bard, as tests  -*- lexical-binding: t; -*-
+;;; bardo-test.el --- The verbs of the bard, as tests  -*- lexical-binding: t; -*-
 
 ;;; Commentary:
-;; Three contexts: shop takes the commit of the bard and declares its environments; billing
-;; has a ref that is not the bard's; deploy declares the same environments.  Nothing is run.
+;; With no world: what the commands answer is declared.
 
 ;;; Code:
 
 (require 'ert)
-(require 'bardo-song)
+(require 'bardo-aws)
+(require 'bardo-azure)
 
-(defconst bardo-test--objects
-  `((shop ,bardo-commit (environment (staging) (prod)))
-    (billing (amount :string (+ digit)) (ref :string (+ alnum)))
-    (deploy (cents :string (+ digit)) (environment (staging) (prod)) ,bardo-commit))
-  "The types of three contexts.")
+(defconst bardo-test--arn "arn:aws:eks:eu-west-1:1234:cluster/shop-blue")
+(defconst bardo-test--aks
+  "resourceGroups/shop-rg/providers/Microsoft.ContainerService/managedClusters/shop-aks")
 
-(ert-deftest bardo-tells-what-each-context-declares ()
-  (let ((song (bardo-song bardo-test--objects bardo-types)))
-    (should (member `(declares shop (environment (staging) (prod))) song))
-    (should (member '(declares billing (amount :string (+ digit))) song))
-    (should (= (seq-count (lambda (line) (eq (car line) 'declares)) song) 7))))
+(defconst bardo-test--world
+  '(:commands
+    ((("aws" "ecr" "get-login-password" "--region" "eu-west-1") . (ok "PASS\n"))
+     (("aws" "eks" "describe-cluster" "--region" "eu-west-1" "--name" "shop-blue"
+       "--query" "cluster.{server: endpoint, ca: certificateAuthority.data}" "--output" "json")
+      . (ok "{\"server\": \"https://k.example\", \"ca\": \"Q0E=\"}\n"))
+     (("aws" "eks" "get-token" "--region" "eu-west-1" "--cluster-name" "shop-blue"
+       "--query" "status.token" "--output" "text")
+      . (ok "k8s-aws-v1.TOKEN\n"))
+     (("az" "aks" "get-credentials" "--resource-group" "shop-rg" "--name" "shop-aks" "--file" "-")
+      . (ok "apiVersion: v1\nkind: Config\n"))
+     (("az" "aks" "get-credentials" "--resource-group" "shop-rg" "--name" "shop-aks"
+       "--subscription" "0000-1111" "--file" "-")
+      . (ok "apiVersion: v1\n")))))
 
-(ert-deftest bardo-tells-who-takes-its-types-and-who-changes-them ()
-  (let ((song (bardo-song bardo-test--objects bardo-types)))
-    (should (member '(common shop commit) song))
-    (should (member '(common deploy commit) song))
-    ;; Billing calls ref what is not a ref of the bard: the same word, another type.
-    (should (member '(diverges billing ref) song))
-    (should (member '(taken commit 2 shop deploy) song))
-    (should-not (seq-find (lambda (line) (and (eq (car line) 'taken) (eq (nth 1 line) 'ref))) song))))
+(defun bardo-test--login (ways to)
+  "What `login' by WAYS gives for the place TO: (OUT ERR CODE)."
+  (pcase-let ((`(,verb . ,function) (apply #'bardo-login ways)))
+    (concione-verb-try verb function (list (concat "to=" to)) bardo-test--world nil)))
 
-(ert-deftest bardo-knows-its-types-under-another-name ()
-  (let ((song (bardo-song '((deploy (sha :string (= 40 (any "0-9a-f")))) (shop (rev :string (= 40 (any "0-9a-f")))))
-                          bardo-types)))
-    (should (member '(same deploy sha commit) song))
-    (should (member '(same shop rev commit) song))
-    ;; It is the bard's: not a type said again.
-    (should-not (assq 'again song))))
+(ert-deftest bardo-a-registry-gives-its-password ()
+  (dolist (to '("1234.dkr.ecr.eu-west-1.amazonaws.com/shop-api" "1234.dkr.ecr.eu-west-1.amazonaws.com"))
+    (should (equal (bardo-test--login (list bardo-eks bardo-ecr) to) '("\"PASS\"\n" "" 0)))))
 
-(ert-deftest bardo-counts-what-is-said-again ()
-  (let ((again (seq-filter (lambda (line) (eq (car line) 'again))
-                           (bardo-song bardo-test--objects bardo-types))))
-    ;; A number of digits, under two names; and the environments, in two contexts.
-    (should (member '(again 2 (:string (+ digit)) (billing amount) (deploy cents)) again))
-    (should (member '(again 2 ((staging) (prod)) (shop environment) (deploy environment)) again))
-    ;; What is the bard's, or diverges from it, is not said again.
-    (should (= (length again) 2))))
+(ert-deftest bardo-a-cluster-of-eks-gives-a-kubeconfig-on-one-line ()
+  (pcase-let* ((`(,out ,err ,code) (bardo-test--login (list bardo-eks) bardo-test--arn))
+               (config (json-parse-string (read out) :object-type 'alist)))
+    (should (equal (list err code) '("" 0)))
+    (should (= (seq-count (lambda (c) (eq c ?\n)) out) 1))
+    (let-alist config
+      (should (equal .current-context bardo-test--arn))
+      (should (equal (let-alist (aref .clusters 0) .cluster.server) "https://k.example"))
+      (should (equal (let-alist (aref .users 0) .user.token) "k8s-aws-v1.TOKEN")))))
 
-(ert-deftest bardo-asks-only-concione ()
-  (let* ((verbs (lambda (object types)
-                  (format "(verb %s/x (:name \"x\" :interface \"1.0\" :autonomy read :asks ((a string)) :types %S))\n"
-                          object types)))
-         (world `((("concione" "(catalog)")
-                   . (ok "(object shop \"git+ssh://h/shop\")\n(object deploy \"git+ssh://h/deploy\")\n(composition ship (s) \"\")\n"))
-                  (("concione" "(verbs shop :at \"main\")") . (ok ,(funcall verbs 'shop (list bardo-commit))))
-                  (("concione" "(verbs deploy :at \"dev\")")
-                   . (ok ,(concat (funcall verbs 'deploy (list bardo-commit '(environment (staging) (prod))))
-                                  (funcall verbs 'deploy (list '(environment (staging) (prod))))
-                                  "(verb deploy/old (wrong \"interface 0.9\"))\n")))))
-         (sing (lambda (world &rest argv)
-                 (seq-take (sinopia-effect-denote (bardo-script (sinopia-script-input :argv argv))
-                                                  (list :commands world))
-                           3)))
-         (result (funcall sing world "--at" "shop=main" "--at=deploy=dev"))
-         (song (seq-map (lambda (line) (car (read-from-string line))) (split-string (car result) "\n" t))))
-    (should (equal (cdr result) '("" 0)))
-    (should (member '(taken commit 2 shop deploy) song))
-    ;; A type a context uses in more verbs is one type of that context.
-    (should (= (seq-count (lambda (line) (equal line '(declares deploy (environment (staging) (prod))))) song) 1))
-    (should (equal (funcall sing (list (car world)) "--at" "shop=main" "--at" "deploy=dev")
-                   '("" "[ERROR] concione does not say the verbs of shop: (no-answer (\"concione\" \"(verbs shop :at \\\"main\\\")\"))\n" 1)))
-    ;; The branch is of who calls: an object without one is not asked, and it is said.
-    (should (equal (funcall sing world "--at" "shop=main")
-                   `(,(format "%S\n(common shop commit)\n(taken commit 1 shop)\n" `(declares shop ,bardo-commit))
-                     "bardo: no --at for deploy: it is not asked\n" 0)))
-    (should (equal (funcall sing world "--at" "moon=main")
-                   '("" "bardo: --at moon: not in the catalog\n" 2)))
-    (dolist (wrong '(() ("extra") ("--at" "shop") ("--at" "shop=") ("--at" "shop=a" "--at" "shop=b")
-                     ("--at" "shop=main" "extra")))
-      (should (= (nth 2 (apply sing world wrong)) 2)))))
+(ert-deftest bardo-a-cluster-of-aks-gives-the-kubeconfig-of-az ()
+  (should (equal (bardo-test--login (list bardo-aks) bardo-test--aks)
+                 '("\"apiVersion: v1\\nkind: Config\"\n" "" 0)))
+  (should (equal (bardo-test--login (list bardo-aks) (concat "/subscriptions/0000-1111/" bardo-test--aks))
+                 '("\"apiVersion: v1\"\n" "" 0))))
 
-(ert-deftest bardo-its-types-are-types-of-concione ()
-  ;; Each a declaration of a string with a form of rx.
-  (dolist (type bardo-types)
-    (should (symbolp (car type)))
-    (should (eq (nth 1 type) :string))
-    (should (stringp (rx-to-string (nth 2 type) t))))
-  (should (string-match-p (rx-to-string `(seq bos ,(nth 2 bardo-version) eos) t) "1.2.3-rc.1"))
-  (should-not (string-match-p (rx-to-string `(seq bos ,(nth 2 bardo-ref) eos) t) "--upload-pack=x"))
-  (should-not (string-match-p (rx-to-string `(seq bos ,(nth 2 bardo-repository) eos) t) "/etc")))
+(ert-deftest bardo-login-takes-the-places-it-says-and-no-other ()
+  (let ((interface (car (bardo-login bardo-ecr bardo-eks))))
+    (should (equal (plist-get interface :asks)
+                   '((to string :doc "the place to enter: an ECR registry, REGISTRY/NAME, or an EKS cluster, its ARN"))))
+    (should (plist-get interface :secret)))
+  (pcase-let ((`(,out ,err ,code) (bardo-test--login (list bardo-ecr) bardo-test--aks)))
+    (should (equal (list out code) '("" 2)))
+    (should (string-search "it takes an ECR registry, REGISTRY/NAME" err))))
 
+(provide 'bardo-test)
 ;;; bardo-test.el ends here
