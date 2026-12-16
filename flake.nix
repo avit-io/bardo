@@ -1,42 +1,48 @@
 {
-  description = "Bardo: the value objects every context says the same way, and the song of the others";
+  description = "Bardo: verbs of technologies, for the repositories that answer concione";
 
-  inputs.sinopia.url = "github:avit-io/sinopia";
-  inputs.nixpkgs.follows = "sinopia/nixpkgs";
+  inputs.concione.url = "github:avit-io/concione";
+  inputs.nixpkgs.follows = "concione/nixpkgs";
 
-  outputs = { self, nixpkgs, sinopia }:
+  outputs = { self, nixpkgs, concione }:
     let
-      # ponytail: x86_64-linux only, like Sinopia and concione; genAttrs over systems when needed.
+      # shortcut: the checks on x86_64-linux only, like concione; genAttrs when needed.
       system = "x86_64-linux";
-      pkgs = import nixpkgs { inherit system; overlays = [ sinopia.overlays.default ]; };
-    in
-    {
-      # Where (require 'bardo) finds the types, for the verbs of a context:
-      # concione.lib.object pkgs { …; loadPath = [ bardo.lib.lisp ]; }
-      lib.lisp = ./lisp;
+      pkgs = import nixpkgs { inherit system; };
+      bardo = import ./modules.nix;
 
-      # bin/bardo: it asks the concione on the path of the types of the others, and sings them.
-      packages.${system}.default = sinopia.lib.giornata pkgs {
-        name = "bardo";
-        loadPath = [ ./lisp ];
-        script = ./bin/bardo.el;
-      };
-
-      checks.${system} = {
-        # No warning is let through, and the song as tests.
-        lisp = pkgs.runCommand "bardo-test-lisp"
-          { nativeBuildInputs = [ (sinopia.lib.emacs pkgs) ]; } ''
+      # Emacs with concione, and what a module needs: no other module, and no other program.
+      check = name: uses: script:
+        let needs = bardo.resolve pkgs uses; in
+        pkgs.runCommand "bardo-${name}"
+          { nativeBuildInputs = [ (concione.lib.emacs pkgs) ] ++ needs.programs; } ''
           export HOME=$TMPDIR
-          cp -r ${./lisp} lisp && cp -r ${./test} test && chmod -R u+w .
-          emacs --batch -Q -L lisp --eval '(setq byte-compile-error-on-warn t)' \
-            -f batch-byte-compile lisp/*.el
-          rm -f lisp/*.elc
-          emacs --batch -Q -L lisp -l test/bardo-test.el -f ert-run-tests-batch-and-exit
+          bardo() { emacs --batch -Q ${toString (map (path: "-L ${path}") needs.loadPath)} "$@"; }
+          ${script}
           touch $out
         '';
-      };
+    in
+    {
+      # bardo.lib.modules.aws: a module.  bardo.lib.resolve pkgs [ MODULE... ]: the loadPath and
+      # the programs of `concione.lib.object'.
+      lib = bardo;
 
-      devShells.${system}.default = pkgs.mkShell { packages = [ (sinopia.lib.emacs pkgs) pkgs.gnumake ]; };
+      checks.${system} = {
+        test = check "test" (builtins.attrValues bardo.modules)
+          "bardo -l ${./test/bardo-test.el} -f ert-run-tests-batch-and-exit";
+      }
+      # Each module alone, with what it says it needs: it compiles with no warning, it stays in
+      # the vocabulary of a verb, and every program that it runs is there.
+      // pkgs.lib.mapAttrs'
+        (name: module: pkgs.lib.nameValuePair "module-${name}" (check name [ module ] ''
+          cp ${module.lisp}/*.el . && chmod u+w *.el
+          bardo --eval '(setq byte-compile-error-on-warn t)' -f batch-byte-compile *.el
+          bardo -l concione-verb -f concione-verb-check-batch *.el
+          bardo -l ${./test/programs.el} -f bardo-programs-batch *.el
+        ''))
+        bardo.modules;
+
+      devShells.${system}.default = pkgs.mkShell { packages = [ (concione.lib.emacs pkgs) ]; };
 
       formatter.${system} = pkgs.nixpkgs-fmt;
     };

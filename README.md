@@ -1,55 +1,55 @@
 # Bardo
 
-I value object che ogni contesto dice allo stesso modo, dichiarati una volta, e il canto degli
-altri: che tipi dichiara ogni contesto, chi prende quelli del bardo, chi li cambia, e che cosa
-si ripete e andrebbe detto qui.
+Verbi di tecnologie, già scritti, per i repository che rispondono a
+[Concione](https://github.com/avit-io/concione). Un repository prende quelli che gli servono e li
+offre fra i suoi.
 
-## I tipi comuni
+## Un esempio
+
+Un repository entra in un registro ECR e in un cluster EKS. Lo dice nel suo script:
 
 ```elisp
-(require 'bardo)
+(require 'bardo-aws)
+
 (concione-verb-main
- verbs
- (list bardo-commit bardo-ref '(environment (staging) (prod))))
+ (append shop-verbs
+         (list (bardo-login bardo-ecr bardo-eks))))
 ```
 
-| costante           | tipo                                                    |
-|--------------------|---------------------------------------------------------|
-| `bardo-commit`     | `(commit :string (= 40 (any "0-9a-f")))`                |
-| `bardo-ref`        | un ramo, un tag o un commit, che non comincia con `-`   |
-| `bardo-repository` | un repository di `https` o `ssh`, mai di questa macchina |
-| `bardo-version`    | `1.2.3`, `1.2.3-rc.1`                                   |
-| `bardo-hostname`   | il nome di un host                                      |
+e nel suo flake nomina il modulo, e nient'altro:
 
-Sono dichiarazioni di `concione-type`, valori: un contesto le prende, non le riscrive. Con Nix,
-`loadPath = [ bardo.lib.lisp ]` in `concione.lib.object`.
-
-## Il canto
-
-```
-$ bardo --at shop=main --at billing=main --at deploy=main
-(declares shop (environment (staging) (prod)))
-(common shop commit)
-(diverges billing ref)
-(same deploy sha commit)
-(again 2 ((staging) (prod)) (shop environment) (deploy env))
-(taken commit 1 shop)
+```nix
+packages.x86_64-linux.object = concione.lib.object pkgs
+  ({ inherit self; } // bardo.lib.resolve pkgs [ bardo.lib.modules.aws ]);
 ```
 
-| riga                          | che cosa dice                                                    |
-|-------------------------------|------------------------------------------------------------------|
-| `(declares CONTESTO TIPO)`    | il contesto dichiara il tipo                                     |
-| `(common CONTESTO NOME)`      | usa il tipo del bardo                                            |
-| `(diverges CONTESTO NOME)`    | il nome è del bardo, il tipo no                                  |
-| `(same CONTESTO NOME BARDO)`  | il tipo è del bardo, sotto un altro nome                         |
-| `(again N CORPO (CONTESTO NOME)…)` | lo stesso tipo in N contesti, e non nel bardo: da dire qui  |
-| `(taken NOME N CONTESTO…)`    | quanti contesti prendono il tipo del bardo                       |
+`login` dice in quali posti sa entrare, e rifiuta gli altri:
 
-Il bardo chiede a Concione, `(catalog)` e `(verbs OGGETTO :at RAMO)`, e a nessun altro; legge e
-basta. Il ramo lo dice chi chiama, con `--at OGGETTO=RAMO`, una volta per oggetto: un oggetto
-senza ramo non si chiede, e il bardo lo dice sull'errore standard.
-`--concione CMD` dice quale Concione.
+```
+$ nix run .#object -- login to=resourceGroups/shop/providers/Microsoft.ContainerService/managedClusters/shop
+login: no way into resourceGroups/shop/…: it takes an ECR registry, REGISTRY/NAME, or an EKS cluster, its ARN
+```
+
+## I moduli
+
+| modulo  | che cosa dà                                                         | che cosa esegue |
+|---------|---------------------------------------------------------------------|-----------------|
+| `login` | `bardo-login`, il verbo; `bardo-way`, un modo di entrare in un posto | niente          |
+| `aws`   | `bardo-ecr`, `bardo-eks`                                            | `aws`           |
+| `azure` | `bardo-aks`                                                         | `az`            |
+
+Un modulo dice in [modules.nix](modules.nix) il suo Lisp, i programmi che esegue e i moduli che usa.
+`resolve` segue gli `uses` e dà a `lib.object` ciò che serve, una volta ciascuno. Un repository può
+passargli anche un modulo suo: sono le stesse tre cose.
+
+- **Un modulo dimenticato** si scopre costruendo: `Cannot open load file: … bardo-azure`.
+- **Un programma dimenticato** si scopre qui: ogni modulo è provato con i soli programmi che dichiara.
+
+## Che cosa sta qui
+
+Ciò che si ripete in più repository, è di una tecnologia e non di chi la usa. Quali ambienti ci
+sono, come si chiamano i cluster, che cosa viene dopo che cosa: quello è di chi compone.
 
 ## Le prove
 
-`nix flake check`, o `make test` con Sinopia clonato accanto.
+`nix flake check`.
