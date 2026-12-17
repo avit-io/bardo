@@ -6,7 +6,7 @@
 ;; is what the module says of itself in its code, the commentary on top and what it offers,
 ;; each public function and constant with its documentation.  So it does not fall behind.
 ;;
-;;   emacs --batch -Q -l tools/sito.el -f bardo-sito-build DEST OCRA.CSS
+;;   emacs --batch -Q -l tools/sito.el -f bardo-sito-build DEST OCRA.CSS MODULE...
 ;;
 ;; In the index, the line `# moduli' becomes the list of the modules.
 
@@ -32,17 +32,11 @@
 
 ;;;; The modules, as they say themselves
 
-(defun bardo-sito-modules ()
-  "The modules: an alist from each name to its main file, by name.
-They are those that modules.nix declares, NAME = { lisp = ./NAME; ... }, and
-the main file of each is NAME/bardo-NAME.el."
-  (with-temp-buffer
-    (insert-file-contents (expand-file-name "modules.nix" bardo-sito-root))
-    (let ((modules nil))
-      (while (re-search-forward "^ *\\([a-z]+\\) = { lisp = \\./\\1;" nil t)
-        (let ((name (match-string 1)))
-          (push (cons name (expand-file-name (format "%s/bardo-%s.el" name name) bardo-sito-root)) modules)))
-      (sort modules (lambda (a b) (string< (car a) (car b)))))))
+(defun bardo-sito-modules (names)
+  "The modules NAMES: an alist from each name to its main file, NAME/bardo-NAME.el."
+  (seq-map (lambda (name)
+             (cons name (expand-file-name (format "%s/bardo-%s.el" name name) bardo-sito-root)))
+           names))
 
 (defun bardo-sito--forms (file)
   "The forms of FILE, read and never evaluated."
@@ -126,12 +120,12 @@ A name with -- in it is of the module itself, and is not said."
               (bardo-sito--offered file)
               "")))
 
-(defun bardo-sito-index-org ()
-  "The index, in Org: sito/index.org with the list of the modules in it."
+(defun bardo-sito-index-org (modules)
+  "The index, in Org: sito/index.org with the list of MODULES in it."
   (let ((list (mapconcat (pcase-lambda (`(,name . ,file))
                            (format "- [[file:%s.org][=%s=]]: %s" name name
                                    (bardo-sito--prose (or (bardo-sito--summary file) ""))))
-                         (bardo-sito-modules)
+                         modules
                          "\n")))
     (with-temp-buffer
       (insert-file-contents (expand-file-name "sito/index.org" bardo-sito-root))
@@ -163,16 +157,18 @@ A name with -- in it is of the module itself, and is not said."
              :with-toc (if index nil 2))))))
 
 (defun bardo-sito-build ()
-  "Write the site into DEST, with OCRA.CSS, the two arguments of the command line."
-  (pcase-let ((`(,dest ,ocra) command-line-args-left))
+  "Write the site of the modules into DEST, with OCRA.CSS.
+DEST, OCRA.CSS and the names of the modules are the command line."
+  (pcase-let ((`(,dest ,ocra . ,names) command-line-args-left))
     (setq command-line-args-left nil)
-    (unless (and dest ocra) (error "Usage: -f bardo-sito-build DEST OCRA.CSS"))
+    (unless names (error "Usage: -f bardo-sito-build DEST OCRA.CSS MODULE..."))
     (make-directory dest t)
-    (let ((write (lambda (page html)
+    (let ((modules (bardo-sito-modules names))
+          (write (lambda (page html)
                    (with-temp-file (expand-file-name page dest) (insert html))
                    (message "%s" page))))
-      (funcall write "index.html" (bardo-sito-html (bardo-sito-index-org) t))
-      (pcase-dolist (`(,name . ,file) (bardo-sito-modules))
+      (funcall write "index.html" (bardo-sito-html (bardo-sito-index-org modules) t))
+      (pcase-dolist (`(,name . ,file) modules)
         (funcall write (concat name ".html") (bardo-sito-html (bardo-sito-module-org name file)))))
     (copy-file ocra (expand-file-name "ocra.css" dest) t)
     (copy-file (expand-file-name "sito/style.css" bardo-sito-root) (expand-file-name "style.css" dest) t)))

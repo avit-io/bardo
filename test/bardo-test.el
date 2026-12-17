@@ -12,6 +12,7 @@
 (require 'bardo-flake)
 (require 'bardo-github)
 (require 'bardo-pages)
+(require 'concione-world)
 
 (defconst bardo-test--arn "arn:aws:eks:eu-west-1:1234:cluster/shop-blue")
 (defconst bardo-test--aks
@@ -257,10 +258,13 @@ The frontier is that of Traefik, its service in the label service."
 (defconst bardo-test--git "/tmp/tmp.git")
 (defconst bardo-test--site "/nix/store/x-bardo-site")
 
+(defconst bardo-test--pages-build
+  '("gh" "api" "--method" "POST" "repos/avit-io/bardo/pages/builds"))
+
 (defconst bardo-test--published
   (let ((here `("git" "--git-dir" ,bardo-test--git "--work-tree" ,bardo-test--site
-                "-c" "user.name=bardo" "-c" "user.email=bardo@users.noreply.github.com")))
-    `((("nix" "--extra-experimental-features" "nix-command flakes" "build" "--no-link" "--print-out-paths"
+                "-c" "user.name=bardo" "-c" "user.email=bardo@localhost")))
+    `((("nix" "--extra-experimental-features" "nix-command flakes" "build" "--no-update-lock-file" "--no-link" "--print-out-paths"
         "/nix/store/x-source#site")
        . (ok ,(concat bardo-test--site "\n")))
       (("mktemp" "-d") . (ok ,(concat bardo-test--git "\n")))
@@ -269,7 +273,8 @@ The frontier is that of Traefik, its service in the label service."
       ((,@here "commit" "--quiet" "--message" ,(concat "The site at " bardo-test--rev)) . (ok ""))
       (("git" "--git-dir" ,bardo-test--git "-c" "credential.helper=" "-c" "credential.helper=!gh auth git-credential"
         "push" "--force" "--quiet" "https://github.com/avit-io/bardo" "HEAD:refs/heads/gh-pages")
-       . (ok ""))))
+       . (ok ""))
+      (,bardo-test--pages-build . (ok ""))))
   "The world in which the site of the bard is published.")
 
 (ert-deftest bardo-publish-makes-the-site-of-the-commit-the-branch-gh-pages ()
@@ -284,6 +289,52 @@ The frontier is that of Traefik, its service in the label service."
     ;; A tree with changes not committed has no site to publish.
     (should (equal (bardo-test--verb publish nil bardo-test--published)
                    '("" "publish: the tree has changes that are not committed: a site is of a commit\n" 1)))))
+
+(ert-deftest bardo-publish-says-that-github-does-not-build ()
+  (pcase-let ((`(,out ,err ,code)
+               (bardo-test--verb (bardo-publish "avit-io/bardo") nil
+                                 `((,bardo-test--pages-build . (err (exit 1 "" "gh: Not Found (HTTP 404)\n")))
+                                   ,@(butlast bardo-test--published))
+                                 bardo-test--rev)))
+    (should (equal (list out code) '("" 1)))
+    (should (string-search "is pushed, but GitHub does not build it: gh: Not Found (HTTP 404)" err))))
+
+;;;; The functions of ci/, through the gateway
+
+(defun bardo-test--ci (message checks)
+  "What the gateway gives for MESSAGE, with --yes, where the verb check answers CHECKS."
+  (concione-world
+   message
+   :objects (list (concione-world-object
+                   "bardo"
+                   `(,(car (bardo-check)) (nil . ,checks))
+                   `(,(car (bardo-release "avit-io/bardo")) (("version=0.3.0") . "v0.3.0"))
+                   `(,(car (bardo-publish "avit-io/bardo")) (nil . "https://avit-io.github.io/bardo/"))))
+   :functions (with-temp-buffer
+                (insert-file-contents (getenv "BARDO_FUNCTIONS"))
+                (buffer-string))
+   :options '("--yes")))
+
+(ert-deftest bardo-ci-releases-and-publishes-where-the-checks-hold ()
+  (pcase-dolist (`(,message ,done) '(("(release :version \"0.3.0\")" "(done \"v0.3.0\")")
+                                     ("(publish)" "(done \"https://avit-io.github.io/bardo/\")")))
+    (pcase-let ((`(,out ,_ ,code) (bardo-test--ci message concione-world-rev)))
+      (should (equal code 0))
+      (should (string-search "(step (bardo/check" out))
+      (should (string-search done out)))))
+
+(ert-deftest bardo-ci-touches-nothing-where-the-checks-do-not-hold ()
+  (pcase-dolist (`(,message ,verb) '(("(release :version \"0.3.0\")" "bardo/release")
+                                     ("(publish)" "bardo/publish")))
+    (pcase-let ((`(,out ,err ,code) (bardo-test--ci message '(fails 1 "a check does not hold\n"))))
+      (should (equal code 1))
+      (should (string-search "bardo/check" err))
+      (should-not (string-search verb out)))))
+
+(ert-deftest bardo-ci-refuses-a-wrong-version-before-the-checks ()
+  (pcase-let ((`(,out ,_ ,code) (bardo-test--ci "(release :version \"v0.3\")" concione-world-rev)))
+    (should (equal code 2))
+    (should-not (string-search "bardo/check" out))))
 
 (provide 'bardo-test)
 ;;; bardo-test.el ends here

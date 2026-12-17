@@ -20,12 +20,12 @@
           src = pkgs.lib.fileset.toSource {
             root = ./.;
             fileset = pkgs.lib.fileset.unions
-              ([ ./sito ./tools/sito.el ./modules.nix ] ++ map (module: module.lisp) (builtins.attrValues bardo.modules));
+              ([ ./sito ./tools/sito.el ] ++ map (module: module.lisp) (builtins.attrValues bardo.modules));
           };
         } ''
         export HOME=$TMPDIR
         emacs --batch -Q -L ${concione.inputs.ocra}/lisp -l ocra -f ocra-batch css > ocra.css
-        emacs --batch -Q -l $src/tools/sito.el -f bardo-sito-build $out ocra.css
+        emacs --batch -Q -l $src/tools/sito.el -f bardo-sito-build $out ocra.css ${toString (builtins.attrNames bardo.modules)}
         touch $out/.nojekyll
       '';
 
@@ -59,7 +59,7 @@
 
       checks.${system} = {
         test = check "test" (builtins.attrValues bardo.modules)
-          "bardo -l ${./test/bardo-test.el} -f ert-run-tests-batch-and-exit";
+          "BARDO_FUNCTIONS=${./ci/functions.el} bardo -l ${./test/bardo-test.el} -f ert-run-tests-batch-and-exit";
         # The bard as concione builds it: its verbs are read, and say what they are.
         object = self.packages.${system}.object;
         inherit site;

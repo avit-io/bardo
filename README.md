@@ -100,16 +100,17 @@ Il [workflow](.github/workflows/ci.yml) non fa altro che mandare uno di questi m
 
 Ciò che gira su GitHub si rifà uguale a mano.
 
+Un altro repository fa lo stesso con le stesse righe: prende `flake`, `github` e `pages` fra i suoi moduli,
+offre `bardo-check`, `bardo-release` e `bardo-publish` col suo nome, e scrive il suo catalogo e le sue funzioni.
+
 ## Il sito
 
 È in Org, come quello di Concione: [sito/index.org](sito/index.org), e una pagina per ogni modulo, che
 [tools/sito.el](tools/sito.el) scrive da ciò che il modulo dice di sé nel codice, il commento in testa e
 ciò che offre. Così non resta indietro. `nix build .#site` lo costruisce; è una delle prove, e un sito
-che non si costruisce fa fallire `check`. GitHub Pages lo serve dal ramo `gh-pages`.
-
-Un altro repository fa lo stesso con le stesse righe: prende `flake` e `github` fra i suoi moduli, offre
-`bardo-check` e `bardo-release` col suo nome, e scrive il suo catalogo e le sue funzioni.
+che non si costruisce fa fallire `check`. GitHub Pages lo serve dal ramo `gh-pages`,
+che va scelto una volta in Settings → Pages.
 
 ## Le prove
 
-`nix flake check`, o `nix run .#ci -- '(check)'`, che è la stessa cosa detta a Concione.
+`nix flake check` prova l'albero che si ha davanti; `nix run .#ci -- '(check)'` prova `main` com'è su GitHub.
