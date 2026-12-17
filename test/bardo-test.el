@@ -9,6 +9,8 @@
 (require 'bardo-aws)
 (require 'bardo-azure)
 (require 'bardo-slo)
+(require 'bardo-flake)
+(require 'bardo-github)
 
 (defconst bardo-test--arn "arn:aws:eks:eu-west-1:1234:cluster/shop-blue")
 (defconst bardo-test--aks
@@ -168,6 +170,88 @@ The frontier is that of Traefik, its service in the label service."
                    (bardo-slow ((window . "1h") (over . "200ms") (quantile . "99"))
                                "slow: quantile 99 is not one: a number between 0 and 1, as 0.99\n")))
     (should (equal (bardo-test--red red pairs) (list why 2)))))
+
+;;;; The bard's own: check and release
+
+(defconst bardo-test--rev "0123456789abcdef0123456789abcdef01234567")
+
+(defun bardo-test--self (rev)
+  "What Nix says to the verbs of a repository in the store at REV, nil if not committed."
+  (list (cons "CONCIONE_SELF" (format "{\"root\":\"/nix/store/x-source\",\"rev\":%s,\"count\":7}"
+                                      (if rev (format "%S" rev) "null")))))
+
+(defconst bardo-test--nix-check
+  '("nix" "--extra-experimental-features" "nix-command flakes" "flake" "check"
+    "--no-update-lock-file" "--print-build-logs" "/nix/store/x-source"))
+
+(defun bardo-test--verb (made argv commands &optional rev)
+  "What the verb MADE gives with ARGV, where COMMANDS answer, at REV: (OUT ERR CODE)."
+  (concione-verb-try (car made) (cdr made) argv (list :commands commands)
+                     (bardo-test--self rev)))
+
+(ert-deftest bardo-check-gives-the-commit-whose-checks-hold ()
+  (should (equal (bardo-test--verb (bardo-check) nil `((,bardo-test--nix-check . (ok ""))) bardo-test--rev)
+                 (list (format "%S\n" bardo-test--rev) "" 0)))
+  ;; A tree with changes not committed is checked too: it gives where it is.
+  (should (equal (car (bardo-test--verb (bardo-check) nil `((,bardo-test--nix-check . (ok "")))))
+                 "\"/nix/store/x-source\"\n"))
+  ;; A dry run checks as well: it is a reading.
+  (should (equal (nth 2 (bardo-test--verb (bardo-check) '("--dry-run") `((,bardo-test--nix-check . (ok "")))
+                                          bardo-test--rev))
+                 0)))
+
+(ert-deftest bardo-check-that-does-not-hold-gives-nothing ()
+  (pcase-let ((`(,out ,err ,code)
+               (bardo-test--verb (bardo-check) nil
+                                 `((,bardo-test--nix-check . (err (exit 1 "" "error: build of test failed\n"))))
+                                 bardo-test--rev)))
+    (should (equal (list out code) '("" 1)))
+    (should (string-search (concat "check: the checks of " bardo-test--rev " do not hold") err)))
+  ;; Called as no object: Nix said nothing, and nothing is run.
+  (should (equal (concione-verb-try (car (bardo-check)) (cdr (bardo-check)) nil nil nil)
+                 '("" "check: Nix does not say where the source is: run it as lib.object builds it\n" 1))))
+
+(defconst bardo-test--tag '("gh" "api" "repos/avit-io/bardo/git/ref/tags/v0.3.0"))
+
+(defconst bardo-test--create
+  `("gh" "release" "create" "v0.3.0" "--repo" "avit-io/bardo" "--target" ,bardo-test--rev
+    "--title" "v0.3.0" "--generate-notes"))
+
+(defconst bardo-test--no-tag
+  `(,bardo-test--tag . (err (exit 1 "" "gh: Not Found (HTTP 404)\n"))))
+
+(ert-deftest bardo-release-tags-the-commit-it-is-asked-at ()
+  (let ((release (bardo-release "avit-io/bardo")))
+    ;; The story says that GitHub has no such tag, and what gh tells of the release.
+    (should (equal (bardo-test--verb release '("version=0.3.0")
+                                     `(,bardo-test--no-tag (,bardo-test--create . (ok "https://github.com/…\n")))
+                                     bardo-test--rev)
+                   '("\"v0.3.0\"\n" "gh: Not Found (HTTP 404)\nhttps://github.com/…\n" 0)))
+    ;; Predicted, the tag is asked for real, and the release is said and not made.
+    (should (equal (car (bardo-test--verb release '("version=0.3.0" "--predict") (list bardo-test--no-tag)
+                                          bardo-test--rev))
+                   "\"v0.3.0\"\n"))))
+
+(ert-deftest bardo-a-version-is-released-once ()
+  (pcase-let ((`(,out ,err ,code)
+               (bardo-test--verb (bardo-release "avit-io/bardo") '("version=0.3.0")
+                                 `((,bardo-test--tag . (ok "{\"ref\":\"refs/tags/v0.3.0\"}\n")))
+                                 bardo-test--rev)))
+    (should (equal (list out code) '("" 1)))
+    (should (string-search "v0.3.0 of avit-io/bardo is there already" err))))
+
+(ert-deftest bardo-release-asks-a-version-and-a-commit ()
+  (let ((release (bardo-release "avit-io/bardo")))
+    (pcase-let ((`(,out ,err ,code) (bardo-test--verb release '("version=v0.3") nil bardo-test--rev)))
+      (should (equal (list out code) '("" 2)))
+      (should (string-search "version=v0.3 is not one" err)))
+    (should (equal (bardo-test--verb release '("version=0.3.0") nil)
+                   '("" "release: the tree has changes that are not committed: a version is of a commit\n" 1)))
+    ;; If GitHub does not answer, it is not taken for a tag that is not there.
+    (should (equal (nth 2 (bardo-test--verb release '("version=0.3.0")
+                                            `((,bardo-test--tag . (err (exit 4 "" "HTTP 401: Bad credentials\n"))))
+                                            bardo-test--rev))
+                   1))))
 
 (provide 'bardo-test)
 ;;; bardo-test.el ends here

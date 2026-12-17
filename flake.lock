@@ -15,11 +15,11 @@
         "sinopia": "sinopia"
       },
       "locked": {
-        "lastModified": 1797429482,
-        "narHash": "sha256-A94uQb+zWHSadeyTStC9syFWKDR51zpdwBLZ9NoL+9E=",
+        "lastModified": 1797434140,
+        "narHash": "sha256-eBFYygiwojEtBSP9QMvlgTAJBQ8RXBF+dt4+RRPpHMw=",
         "owner": "avit-io",
         "repo": "concione",
-        "rev": "0cc1a40ea04eb63cceb730c7c471979ff2443264",
+        "rev": "223797ae0d2cd58293d8e6a6547eefe3f358e2ad",
         "type": "github"
       },
       "original": {

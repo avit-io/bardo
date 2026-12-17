@@ -39,6 +39,8 @@ login: no way into resourceGroups/shop/…: it takes an ECR registry, REGISTRY/N
 | `azure` | `bardo-aks`                                                         | `az`            |
 | `prometheus` | `bardo-in-pod`, dove sta; `bardo-query`, una domanda; `bardo-horizon`, il verbo che dice quanto indietro arriva | `kubectl` |
 | `slo`   | `bardo-burn`, il budget speso; `bardo-busy`, `bardo-failing`, `bardo-slow`: traffico, errori e latenza di ogni servizio (RED) | niente |
+| `flake` | `bardo-check`, il verbo che dice se le prove del flake tengono a un commit | `nix` |
+| `github` | `bardo-release`, il verbo che rilascia una versione: il tag `vX.Y.Z` su un commit, e la release di GitHub | `gh` |
 
 ## Quanto budget resta
 
@@ -72,6 +74,25 @@ passargli anche un modulo suo: sono le stesse tre cose.
 Ciò che si ripete in più repository, è di una tecnologia e non di chi la usa. Quali ambienti ci
 sono, come si chiamano i cluster, che cosa viene dopo che cosa: quello è di chi compone.
 
+## La CI e la CD
+
+Il bardo si controlla e si rilascia con Concione, come chiunque usi i suoi moduli. È un oggetto con due
+verbi, `check` e `release`, presi da `flake` e `github` ([verbs.el](verbs.el)), e ha un gateway suo,
+`.#ci`, che conosce solo il bardo e le due funzioni di [ci/functions.el](ci/functions.el):
+
+```sh
+nix run .#ci -- '(check :at "main")'                       # le prove a main, o a un commit
+nix run .#ci -- --dry-run '(release :version "0.3.0")'     # che cosa farebbe il rilascio
+nix run .#ci -- --yes '(release :version "0.3.0")'         # le prove all'ultimo main, poi il tag v0.3.0
+```
+
+Il [workflow](.github/workflows/ci.yml) non fa altro che mandare uno di questi messaggi: `check` a ogni
+push su `main` e a ogni pull request, al loro commit; `release` quando lo si lancia a mano da Actions
+con una versione, a secco finché non si toglie la spunta. Ciò che gira su GitHub si rifà uguale a mano.
+
+Un altro repository fa lo stesso con le stesse righe: prende `flake` e `github` fra i suoi moduli, offre
+`bardo-check` e `bardo-release` col suo nome, e scrive il suo catalogo e le sue funzioni.
+
 ## Le prove
 
-`nix flake check`.
+`nix flake check`, o `nix run .#ci -- '(check)'`, che è la stessa cosa detta a Concione.
