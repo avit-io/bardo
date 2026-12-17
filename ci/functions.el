@@ -2,9 +2,9 @@
 
 ;; Ciò che fa una GitHub Action è una di queste, e la stessa si chiama a mano:
 ;;
-;;   nix run .#ci -- '(check :at "main")'
-;;   nix run .#ci -- --dry-run '(release :version "0.3.0")'
-;;   nix run .#ci -- --dry-run '(publish)'
+;;   nix run .#concione -- '(check :at "main")'
+;;   nix run .#concione -- --dry-run '(release :version "0.3.0")'
+;;   nix run .#concione -- --dry-run '(publish)'
 
 (cl-defun check (&key (at "main"))
   "Le prove del bardo ad AT, un commit, un ramo o un tag: tutte, una per una."

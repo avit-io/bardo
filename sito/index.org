@@ -11,43 +11,54 @@ viene dopo che cosa, quello è di chi compone.
 Un repository entra in un registro ECR e in un cluster EKS. Lo dice nel suo script:
 
 #+begin_src elisp
-(require 'bardo-aws)
+(require 'bardo-login-aws)
 
 (concione-verb-main
  (append shop-verbs
-         (list (bardo-login bardo-ecr bardo-eks))))
+         (list (bardo-login bardo-login-ecr bardo-login-eks))))
 #+end_src
 
 e nel suo flake nomina il modulo, e nient'altro:
 
 #+begin_src nix
 packages.x86_64-linux.object = concione.lib.object pkgs
-  ({ inherit self; } // bardo.lib.resolve pkgs [ bardo.lib.modules.aws ]);
+  ({ inherit self; } // bardo.lib.resolve pkgs [ bardo.lib.modules.login-aws ]);
 #+end_src
 
 Un modulo dice in =modules.nix= il suo Lisp, i programmi che esegue e i moduli che usa;
 =resolve= segue gli =uses= e dà a =lib.object= ciò che serve, una volta ciascuno.
 
-* I moduli
+* I moduli, in due livelli
 
 Ogni pagina è scritta da ciò che il modulo dice di sé nel suo codice: il commento in testa, e
 ciò che offre a chi lo prende.
 
-# moduli
+** Le tecnologie
+
+Ciascuna vale da sola: funzioni che danno valori, e i verbi che sono suoi. Non sa dei concetti.
+
+# providers
+
+** I concetti
+
+Un concetto non nomina le tecnologie. Ciò che lo lega a una è un modulo a parte, come =login-aws=:
+una tecnologia in più è un modulo in più, qui o nel repository che lo usa, e il concetto non si tocca.
+
+# concepts
 
 * La CI e la CD
 
 Il bardo si controlla, si rilascia e pubblica questo sito con Concione, come chiunque usi i suoi
 moduli. È un oggetto con cinque verbi, =checks=, =check=, =site=, =pages= e =release=, e un gateway
-suo, =.#ci=, conosce le funzioni che li legano:
+suo, =.#concione=, conosce le funzioni che li legano:
 
 #+begin_src sh
-nix run .#ci -- '(check :at "main")'
-nix run .#ci -- --dry-run '(release :version "0.3.0")'
-nix run .#ci -- --dry-run '(publish)'
+nix run .#concione -- '(check :at "main")'
+nix run .#concione -- --dry-run '(release :version "0.3.0")'
+nix run .#concione -- --dry-run '(publish)'
 #+end_src
 
 Il workflow di GitHub manda solo uno di questi messaggi, e ciò che fa lì si rifà uguale a mano.
 Una pull request è provata; un push su =main= è provato e il suo sito pubblicato: =publish= non
-prende un ramo, e =--yes= il workflow lo dice solo lì. Anche questo sito è una delle prove: se
+prende un ramo. Anche questo sito è una delle prove: se
 non si costruisce, =check= fallisce.
