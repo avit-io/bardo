@@ -12,8 +12,8 @@
       bardo = import ./modules.nix;
 
       # The site: sito/index.org, and a page for each module written from what its code says
-      # of itself, in the colours of Ocra (tools/sito.el).  It is one of the checks, and
-      # `publish' makes it the branch gh-pages.
+      # of itself, in the colours of Ocra (tools/sito.el).  It is one of the checks, and the
+      # verb `pages' makes it the branch gh-pages.
       site = pkgs.runCommand "bardo-site"
         {
           nativeBuildInputs = [ pkgs.emacs-nox ];
@@ -46,7 +46,7 @@
       lib = bardo;
 
       packages.${system} = {
-        # The bard as an object of concione, with verbs of its own modules: check, release, publish.
+        # The bard as an object of concione, with verbs of its own modules: see verbs.el.
         object = concione.lib.object pkgs
           ({ inherit self; } // bardo.resolve pkgs [ bardo.modules.flake bardo.modules.github bardo.modules.pages ]);
         # nix build .#site → https://avit-io.github.io/bardo/

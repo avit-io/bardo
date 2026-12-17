@@ -41,9 +41,10 @@ login: no way into resourceGroups/shop/…: it takes an ECR registry, REGISTRY/N
 | `azure` | `bardo-aks`                                                         | `az`            |
 | `prometheus` | `bardo-in-pod`, dove sta; `bardo-query`, una domanda; `bardo-horizon`, il verbo che dice quanto indietro arriva | `kubectl` |
 | `slo`   | `bardo-burn`, il budget speso; `bardo-busy`, `bardo-failing`, `bardo-slow`: traffico, errori e latenza di ogni servizio (RED) | niente |
-| `flake` | `bardo-check`, il verbo che dice se le prove del flake tengono a un commit | `nix` |
+| `steps` | `bardo-steps`, un verbo scritto come una funzione: `bardo-ask` e `bardo-live` danno la risposta del comando | niente |
+| `flake` | `bardo-checks`, i nomi delle prove del flake; `bardo-check`, una; `bardo-package`, un pacchetto costruito | `nix` |
 | `github` | `bardo-release`, il verbo che rilascia una versione: il tag `vX.Y.Z` su un commit, e la release di GitHub | `gh` |
-| `pages` | `bardo-publish`, il verbo che pubblica il sito di un commit, il pacchetto `site`, sul ramo `gh-pages` | `nix`, `git`, `gh` |
+| `pages` | `bardo-pages`, il verbo che pubblica un sito costruito sul ramo `gh-pages` | `git`, `gh` |
 
 ## Quanto budget resta
 
@@ -63,6 +64,29 @@ Con un errore dello 0,04% dà `(:burn 0.4 :left 0.6)`: speso il 40% del budget d
 che non è un numero, come `NaN` dove non c'è stato traffico, manca, e il budget è `nil`: non si sa, e non
 zero.
 
+## Scrivere un verbo che si compone
+
+Con `steps` un comando dà la sua risposta dove è chiamato, come fa un verbo in una funzione di Concione.
+Una tecnologia nuova sono poche righe di Lisp, qui o nel repository che la usa:
+
+```elisp
+(require 'bardo-steps)
+
+(defun shop-git (&rest words)
+  (bardo-ask (cons "git" words)))
+
+(bardo-steps
+ (lambda (pairs _input)
+   (let ((rev (shop-git "rev-parse" (alist-get 'ref pairs))))
+     (shop-git "show" "--no-patch" "--format=%s" rev))))
+```
+
+Va in un `let*`, in un `mapcar`, in una funzione che aiuta. Se un comando fallisce il verbo finisce e dice
+quale; chi vuole andare avanti lo prende con `condition-case` e `bardo-command`. A secco, in previsione e nei
+test vale ciò che vale per ogni verbo.
+
+Un verbo fa una cosa sola e dà il suo valore: legarli è di chi compone.
+
 ## Come si dichiara un modulo
 
 Un modulo dice in [modules.nix](modules.nix) il suo Lisp, i programmi che esegue e i moduli che usa.
@@ -80,9 +104,9 @@ sono, come si chiamano i cluster, che cosa viene dopo che cosa: quello è di chi
 ## La CI e la CD
 
 Il bardo si controlla, si rilascia e pubblica il suo sito con Concione, come chiunque usi i suoi
-moduli. È un oggetto con tre verbi, `check`, `release` e `publish`, presi da `flake`, `github` e `pages`
-([verbs.el](verbs.el)), e ha un gateway suo, `.#ci`, che conosce solo il bardo e le funzioni di
-[ci/functions.el](ci/functions.el):
+moduli. È un oggetto con cinque verbi, `checks`, `check`, `site`, `pages` e `release`, presi da `flake`,
+`pages` e `github` ([verbs.el](verbs.el)), e ha un gateway suo, `.#ci`, che conosce solo il bardo e le
+funzioni che li legano, [ci/functions.el](ci/functions.el):
 
 ```sh
 nix run .#ci -- '(check :at "main")'                       # le prove a main, o a un commit
@@ -101,7 +125,7 @@ Il [workflow](.github/workflows/ci.yml) non fa altro che mandare uno di questi m
 Ciò che gira su GitHub si rifà uguale a mano.
 
 Un altro repository fa lo stesso con le stesse righe: prende `flake`, `github` e `pages` fra i suoi moduli,
-offre `bardo-check`, `bardo-release` e `bardo-publish` col suo nome, e scrive il suo catalogo e le sue funzioni.
+offre i loro verbi col suo nome, e scrive il suo catalogo e le sue funzioni.
 
 ## Il sito
 

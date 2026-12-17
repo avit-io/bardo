@@ -38,7 +38,8 @@ ciò che offre a chi lo prende.
 * La CI e la CD
 
 Il bardo si controlla, si rilascia e pubblica questo sito con Concione, come chiunque usi i suoi
-moduli. È un oggetto con tre verbi, =check=, =release= e =publish=, e ha un gateway suo, =.#ci=:
+moduli. È un oggetto con cinque verbi, =checks=, =check=, =site=, =pages= e =release=, e un gateway
+suo, =.#ci=, conosce le funzioni che li legano:
 
 #+begin_src sh
 nix run .#ci -- '(check :at "main")'
