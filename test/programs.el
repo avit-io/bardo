@@ -11,7 +11,7 @@
 (defun bardo-programs (form)
   "The programs that FORM, read from Lisp, asks for: the first word of each command."
   (pcase form
-    (`(,(or 'concione-ask 'concione-live 'bardo-ask 'bardo-live) (,(or '\` 'quote) (,(and program (pred stringp)) . ,_)) . ,rest)
+    (`(,(or 'concione-ask 'concione-live) (,(or '\` 'quote) (,(and program (pred stringp)) . ,_)) . ,rest)
      (cons program (bardo-programs rest)))
     (`(,(or 'concione-input 'concione-told) ,_ (,(or '\` 'quote) (,(and program (pred stringp)) . ,_)))
      (list program))

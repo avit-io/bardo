@@ -48,7 +48,7 @@
       packages.${system} = {
         # The bard as an object of concione, with verbs of its own modules: see verbs.el.
         object = concione.lib.object pkgs
-          ({ inherit self; } // bardo.resolve pkgs [ bardo.modules.flake bardo.modules.github bardo.modules.pages ]);
+          ({ inherit self; } // bardo.resolve pkgs [ bardo.modules.nix bardo.modules.github ]);
         # nix build .#site → https://avit-io.github.io/bardo/
         inherit site;
         # Its CI and its CD: a gateway that knows the bard, and the functions of ci/.  The

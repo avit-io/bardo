@@ -6,15 +6,14 @@
 
 ;;; Code:
 
-(require 'bardo-flake)
 (require 'bardo-github)
-(require 'bardo-pages)
+(require 'bardo-nix)
 
 (concione-verb-main
- (list (bardo-checks)
-       (bardo-check)
-       (bardo-package "site" "The site of the bard at this commit, built: where it is in the store.")
-       (bardo-pages "avit-io/bardo")
-       (bardo-release "avit-io/bardo")))
+ (list (bardo-nix-checks)
+       (bardo-nix-check)
+       (bardo-nix-package "site" "The site of the bard at this commit, built: where it is in the store.")
+       (bardo-github-pages "avit-io/bardo")
+       (bardo-github-release "avit-io/bardo")))
 
 ;;; verbs.el ends here

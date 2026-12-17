@@ -9,10 +9,8 @@
 (require 'bardo-aws)
 (require 'bardo-azure)
 (require 'bardo-slo)
-(require 'bardo-steps)
-(require 'bardo-flake)
+(require 'bardo-nix)
 (require 'bardo-github)
-(require 'bardo-pages)
 (require 'concione-world)
 
 (defconst bardo-test--arn "arn:aws:eks:eu-west-1:1234:cluster/shop-blue")
@@ -94,21 +92,21 @@ The frontier is that of Traefik, its service in the label service."
                    :asks ((access string :doc "" :secret t)))
                  (lambda (given _input)
                    (funcall red (append pairs given) bardo-test--where
-                            (lambda (k) (funcall k `(:label "service" :select "job=\"edge\"" ,@bardo-traefik)))))
+                            (lambda () `(:label "service" :select "job=\"edge\"" ,@bardo-traefik))))
                  nil (list :commands commands :stdin "KUBE") nil)))
     (if (equal (nth 2 result) 0) (read (car result)) (cdr (seq-take result 3)))))
 
 (ert-deftest bardo-what-is-no-number-is-not-known ()
   (should (equal (bardo-test--red
                   (lambda (pairs where _frontier)
-                    (bardo-query where (alist-get 'access pairs) "up" (lambda (samples) (concione-give samples))))
+                    (bardo-query where (alist-get 'access pairs) "up"))
                   nil (bardo-test--query "up" '("a" . "0.5") '("b" . "NaN") '("c" . "+Inf") '("d" . "1e-05")))
                  '((((service . "a")) . 0.5) (((service . "d")) . 1e-05)))))
 
 (ert-deftest bardo-the-error-of-prometheus-is-said ()
   (pcase-let ((`(,argv . ,_) (bardo-test--query "up")))
     (should (equal (bardo-test--red
-                    (lambda (pairs where _frontier) (bardo-query where (alist-get 'access pairs) "up" #'concione-give))
+                    (lambda (pairs where _frontier) (bardo-query where (alist-get 'access pairs) "up"))
                     nil (cons argv '(ok "{\"status\":\"error\",\"error\":\"parse error\"}")))
                    '("prometheus: parse error\n" 1)))))
 
@@ -174,38 +172,6 @@ The frontier is that of Traefik, its service in the label service."
                                "slow: quantile 99 is not one: a number between 0 and 1, as 0.99\n")))
     (should (equal (bardo-test--red red pairs) (list why 2)))))
 
-;;;; Steps
-
-(defun bardo-test--steps (function commands &rest argv)
-  "What a verb of FUNCTION, by `bardo-steps', gives where COMMANDS answer: (OUT ERR CODE)."
-  (concione-verb-try '(:name "v" :interface "1.0" :autonomy write) (bardo-steps function)
-                     argv (list :commands commands :stdin "TOKEN")))
-
-(ert-deftest bardo-steps-compose-as-lisp-does ()
-  (let* ((git (lambda (&rest words) (bardo-ask (cons "git" words))))
-         (world '((("git" "a") . (ok "1\n")) (("git" "b") . (ok "2\n")) (("git" "1" "2") . (ok "3"))
-                  (("git" "no") . (err (exit 7 "" "why\n"))) (("push" "3") . (ok "story"))
-                  ((input "SECRET" ("enter")) . (ok "in"))))
-         (try (lambda (function &rest argv) (apply #'bardo-test--steps function world argv))))
-    ;; In a `mapcar', in a function that helps, and the answer of one in another.
-    (should (equal (funcall try (lambda (_ _) (apply git (mapcar git '("a" "b"))))) '("\"3\"\n" "" 0)))
-    ;; A secret goes on the standard input, and what fails does not say it.
-    (should (equal (funcall try (lambda (_ _) (bardo-ask (concione-input (sinopia-secret "s" "SECRET") '("enter")))))
-                   '("\"in\"\n" "" 0)))
-    (should-not (string-search "SECRET" (bardo--shown (concione-input (sinopia-secret "s" "SECRET") '("enter")))))
-    ;; Dry, a change is said and not made.
-    (should (equal (nth 2 (funcall try (lambda (_ _) (bardo-live '("not-there")) "done") "--dry-run")) 0))
-    ;; A command that fails ends the verb, unless it is caught.
-    (should (equal (funcall try (lambda (_ _) (funcall git "no") (funcall git "a")))
-                   '("" "why\ngit no: it exits with 7\n" 1)))
-    (should (equal (car (funcall try (lambda (_ _) (condition-case why (funcall git "no")
-                                                     (bardo-command (nth 1 why))))))
-                   "7\n"))
-    ;; The end is the end, from any depth, also where errors are ignored.
-    (should (equal (funcall try (lambda (_ _) (ignore-errors (mapc (lambda (_) (bardo-fail "stop" 2)) '(1))) 1))
-                   '("" "stop\n" 2)))
-    (should-error (bardo-ask '("git" "a")))))
-
 ;;;; The bard's own: its checks, its site and its release
 
 (defconst bardo-test--rev "0123456789abcdef0123456789abcdef01234567")
@@ -230,18 +196,18 @@ The frontier is that of Traefik, its service in the label service."
                      (bardo-test--self rev)))
 
 (ert-deftest bardo-checks-are-the-names-the-flake-says ()
-  (should (equal (bardo-test--verb (bardo-checks) nil
+  (should (equal (bardo-test--verb (bardo-nix-checks) nil
                                    `((,(bardo-test--nix "eval" "--json" "/nix/store/x-source#checks.x86_64-linux"
                                                         "--apply" "builtins.attrNames")
                                       . (ok "[\"site\",\"test\"]\n"))))
                  '("(\"site\" \"test\")\n" "" 0)))
   ;; Called as no object: Nix said nothing, and nothing is run.
-  (should (equal (concione-verb-try (car (bardo-checks)) (cdr (bardo-checks)) nil nil nil)
+  (should (equal (concione-verb-try (car (bardo-nix-checks)) (cdr (bardo-nix-checks)) nil nil nil)
                  '("" "Nix does not say where the source is: run it as lib.object builds it\n" 1))))
 
 (ert-deftest bardo-check-is-one-and-holds-or-fails ()
   (let ((check (lambda (answer &rest argv)
-                 (bardo-test--verb (bardo-check) argv `((,(bardo-test--build "checks.x86_64-linux.test") . ,answer))))))
+                 (bardo-test--verb (bardo-nix-check) argv `((,(bardo-test--build "checks.x86_64-linux.test") . ,answer))))))
     ;; A dry run checks as well: it is a reading.
     (dolist (more '(nil ("--dry-run")))
       (should (equal (apply check '(ok "/nix/store/x-test\n") "name=test" more) '("\"/nix/store/x-test\"\n" "" 0))))
@@ -250,7 +216,7 @@ The frontier is that of Traefik, its service in the label service."
     (should (equal (nth 2 (funcall check nil "name=a b")) 2))))
 
 (ert-deftest bardo-package-gives-where-it-is-built ()
-  (should (equal (bardo-test--verb (bardo-package "site" "") nil
+  (should (equal (bardo-test--verb (bardo-nix-package "site" "") nil
                                    `((,(bardo-test--build "site") . (ok "/nix/store/x-site\n"))))
                  '("\"/nix/store/x-site\"\n" "" 0))))
 
@@ -264,7 +230,7 @@ The frontier is that of Traefik, its service in the label service."
   `(,bardo-test--tag . (err (exit 1 "" "gh: Not Found (HTTP 404)\n"))))
 
 (ert-deftest bardo-release-tags-the-commit-it-is-asked-at ()
-  (let ((release (bardo-release "avit-io/bardo")))
+  (let ((release (bardo-github-release "avit-io/bardo")))
     ;; The story says that GitHub has no such tag, and what gh tells of the release.
     (should (equal (bardo-test--verb release '("version=0.3.0")
                                      `(,bardo-test--no-tag (,bardo-test--create . (ok "https://github.com/…\n")))
@@ -277,14 +243,14 @@ The frontier is that of Traefik, its service in the label service."
 
 (ert-deftest bardo-a-version-is-released-once ()
   (pcase-let ((`(,out ,err ,code)
-               (bardo-test--verb (bardo-release "avit-io/bardo") '("version=0.3.0")
+               (bardo-test--verb (bardo-github-release "avit-io/bardo") '("version=0.3.0")
                                  `((,bardo-test--tag . (ok "{\"ref\":\"refs/tags/v0.3.0\"}\n")))
                                  bardo-test--rev)))
     (should (equal (list out code) '("" 1)))
     (should (string-search "v0.3.0 of avit-io/bardo is there already" err))))
 
 (ert-deftest bardo-release-asks-a-version-and-a-commit ()
-  (let ((release (bardo-release "avit-io/bardo")))
+  (let ((release (bardo-github-release "avit-io/bardo")))
     (pcase-let ((`(,out ,err ,code) (bardo-test--verb release '("version=v0.3") nil bardo-test--rev)))
       (should (equal (list out code) '("" 2)))
       (should (string-search "version=v0.3 is not one" err)))
@@ -316,7 +282,7 @@ The frontier is that of Traefik, its service in the label service."
 
 (defun bardo-test--pages (commands &optional rev &rest more)
   "What `pages' gives for the site, where COMMANDS answer, at REV, with MORE words."
-  (bardo-test--verb (bardo-pages "avit-io/bardo") (cons (concat "site=" bardo-test--site) more) commands rev))
+  (bardo-test--verb (bardo-github-pages "avit-io/bardo") (cons (concat "site=" bardo-test--site) more) commands rev))
 
 (ert-deftest bardo-pages-makes-the-site-the-branch-gh-pages ()
   (should (equal (bardo-test--pages bardo-test--published bardo-test--rev)
@@ -327,7 +293,7 @@ The frontier is that of Traefik, its service in the label service."
   ;; A tree with changes not committed has no site to publish, and a site is one of the store.
   (should (equal (bardo-test--pages bardo-test--published)
                  '("" "pages: the tree has changes that are not committed: a site is of a commit\n" 1)))
-  (should (equal (nth 2 (bardo-test--verb (bardo-pages "avit-io/bardo") '("site=/home") nil bardo-test--rev)) 2)))
+  (should (equal (nth 2 (bardo-test--verb (bardo-github-pages "avit-io/bardo") '("site=/home") nil bardo-test--rev)) 2)))
 
 (ert-deftest bardo-pages-says-that-github-does-not-build ()
   (pcase-let ((`(,out ,err ,code)
@@ -345,12 +311,12 @@ The frontier is that of Traefik, its service in the label service."
    message
    :objects (list (concione-world-object
                    "bardo"
-                   `(,(car (bardo-checks)) (nil . ("module-aws" "test")))
-                   `(,(car (bardo-check)) (("name=module-aws") . "/nix/store/x-aws")
+                   `(,(car (bardo-nix-checks)) (nil . ("module-aws" "test")))
+                   `(,(car (bardo-nix-check)) (("name=module-aws") . "/nix/store/x-aws")
                      (("name=test") . ,(or test "/nix/store/x-test")))
-                   `(,(car (bardo-package "site" "")) (nil . ,bardo-test--site))
-                   `(,(car (bardo-release "avit-io/bardo")) (("version=0.3.0") . "v0.3.0"))
-                   `(,(car (bardo-pages "avit-io/bardo"))
+                   `(,(car (bardo-nix-package "site" "")) (nil . ,bardo-test--site))
+                   `(,(car (bardo-github-release "avit-io/bardo")) (("version=0.3.0") . "v0.3.0"))
+                   `(,(car (bardo-github-pages "avit-io/bardo"))
                      ((,(concat "site=" bardo-test--site)) . "https://avit-io.github.io/bardo/"))))
    :functions (with-temp-buffer
                 (insert-file-contents (getenv "BARDO_FUNCTIONS"))

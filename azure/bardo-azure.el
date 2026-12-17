@@ -18,8 +18,7 @@
    (lambda (_to subscription group name)
      (concione-ask
       `("az" "aks" "get-credentials" "--resource-group" ,group "--name" ,name
-        ,@(and subscription (list "--subscription" subscription)) "--file" "-")
-      (lambda (config) (concione-give config)))))
+        ,@(and subscription (list "--subscription" subscription)) "--file" "-"))))
   "The way into a cluster of AKS.
 The access is the kubeconfig that az gives, for the subscription that the ID
 names, or else the one of the login.")

@@ -13,8 +13,7 @@
    "an ECR registry, REGISTRY/NAME"
    "\\`[0-9]+\\.dkr\\.ecr\\.\\([a-z0-9-]+\\)\\.amazonaws\\.com\\(?:/\\|\\'\\)"
    (lambda (_to region)
-     (concione-ask `("aws" "ecr" "get-login-password" "--region" ,region)
-                   (lambda (password) (concione-give password)))))
+     (concione-ask `("aws" "ecr" "get-login-password" "--region" ,region))))
   "The way into a registry of ECR: the access is the password for its region.")
 
 (defun bardo--kubeconfig (name server ca token)
@@ -32,17 +31,15 @@ SERVER is its address, and CA who signs for it, in base64."
    "an EKS cluster, its ARN"
    "\\`arn:aws:eks:\\([a-z0-9-]+\\):[0-9]+:cluster/\\([A-Za-z0-9_-]+\\)\\'"
    (lambda (to region name)
-     (concione-ask
-      `("aws" "eks" "describe-cluster" "--region" ,region "--name" ,name
-        "--query" "cluster.{server: endpoint, ca: certificateAuthority.data}" "--output" "json")
-      (lambda (json)
-        (let ((cluster (json-parse-string json :object-type 'alist)))
-          (concione-ask
-           `("aws" "eks" "get-token" "--region" ,region "--cluster-name" ,name
-             "--query" "status.token" "--output" "text")
-           (lambda (token)
-             (concione-give (bardo--kubeconfig to (alist-get 'server cluster)
-                                               (alist-get 'ca cluster) token)))))))))
+     (let ((cluster (json-parse-string
+                     (concione-ask
+                      `("aws" "eks" "describe-cluster" "--region" ,region "--name" ,name
+                        "--query" "cluster.{server: endpoint, ca: certificateAuthority.data}" "--output" "json"))
+                     :object-type 'alist))
+           (token (concione-ask
+                   `("aws" "eks" "get-token" "--region" ,region "--cluster-name" ,name
+                     "--query" "status.token" "--output" "text"))))
+       (bardo--kubeconfig to (alist-get 'server cluster) (alist-get 'ca cluster) token))))
   "The way into a cluster of EKS.
 The access is a kubeconfig with a token of EKS, for kubectl to read on its
 standard input.")
