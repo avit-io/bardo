@@ -9,6 +9,9 @@
 (require 'bardo-aws)
 (require 'bardo-azure)
 (require 'bardo-slo)
+(require 'bardo-nix)
+(require 'bardo-github)
+(require 'concione-world)
 
 (defconst bardo-test--arn "arn:aws:eks:eu-west-1:1234:cluster/shop-blue")
 (defconst bardo-test--aks
@@ -89,21 +92,21 @@ The frontier is that of Traefik, its service in the label service."
                    :asks ((access string :doc "" :secret t)))
                  (lambda (given _input)
                    (funcall red (append pairs given) bardo-test--where
-                            (lambda (k) (funcall k `(:label "service" :select "job=\"edge\"" ,@bardo-traefik)))))
+                            (lambda () `(:label "service" :select "job=\"edge\"" ,@bardo-traefik))))
                  nil (list :commands commands :stdin "KUBE") nil)))
     (if (equal (nth 2 result) 0) (read (car result)) (cdr (seq-take result 3)))))
 
 (ert-deftest bardo-what-is-no-number-is-not-known ()
   (should (equal (bardo-test--red
                   (lambda (pairs where _frontier)
-                    (bardo-query where (alist-get 'access pairs) "up" (lambda (samples) (concione-give samples))))
+                    (bardo-query where (alist-get 'access pairs) "up"))
                   nil (bardo-test--query "up" '("a" . "0.5") '("b" . "NaN") '("c" . "+Inf") '("d" . "1e-05")))
                  '((((service . "a")) . 0.5) (((service . "d")) . 1e-05)))))
 
 (ert-deftest bardo-the-error-of-prometheus-is-said ()
   (pcase-let ((`(,argv . ,_) (bardo-test--query "up")))
     (should (equal (bardo-test--red
-                    (lambda (pairs where _frontier) (bardo-query where (alist-get 'access pairs) "up" #'concione-give))
+                    (lambda (pairs where _frontier) (bardo-query where (alist-get 'access pairs) "up"))
                     nil (cons argv '(ok "{\"status\":\"error\",\"error\":\"parse error\"}")))
                    '("prometheus: parse error\n" 1)))))
 
@@ -168,6 +171,186 @@ The frontier is that of Traefik, its service in the label service."
                    (bardo-slow ((window . "1h") (over . "200ms") (quantile . "99"))
                                "slow: quantile 99 is not one: a number between 0 and 1, as 0.99\n")))
     (should (equal (bardo-test--red red pairs) (list why 2)))))
+
+;;;; The bard's own: its checks, its site and its release
+
+(defconst bardo-test--rev "0123456789abcdef0123456789abcdef01234567")
+
+(defun bardo-test--self (rev)
+  "What Nix says to the verbs of a repository in the store at REV, nil if not committed."
+  (list (cons "CONCIONE_SELF" (format "{\"root\":\"/nix/store/x-source\",\"rev\":%s,\"count\":7}"
+                                      (if rev (format "%S" rev) "null")))))
+
+(defun bardo-test--nix (command &rest words)
+  "How nix COMMAND is asked, with WORDS."
+  `("nix" "--extra-experimental-features" "nix-command flakes" ,command "--no-update-lock-file" ,@words))
+
+(defun bardo-test--build (attribute)
+  "How ATTRIBUTE of the repository is built."
+  (bardo-test--nix "build" "--no-link" "--print-out-paths" "--print-build-logs"
+                   (concat "/nix/store/x-source#" attribute)))
+
+(defun bardo-test--verb (made argv commands &optional rev)
+  "What the verb MADE gives with ARGV, where COMMANDS answer, at REV: (OUT ERR CODE)."
+  (concione-verb-try (car made) (cdr made) argv (list :commands commands)
+                     (bardo-test--self rev)))
+
+(ert-deftest bardo-checks-are-the-names-the-flake-says ()
+  (should (equal (bardo-test--verb (bardo-nix-checks) nil
+                                   `((,(bardo-test--nix "eval" "--json" "/nix/store/x-source#checks.x86_64-linux"
+                                                        "--apply" "builtins.attrNames")
+                                      . (ok "[\"site\",\"test\"]\n"))))
+                 '("(\"site\" \"test\")\n" "" 0)))
+  ;; Called as no object: Nix said nothing, and nothing is run.
+  (should (equal (concione-verb-try (car (bardo-nix-checks)) (cdr (bardo-nix-checks)) nil nil nil)
+                 '("" "Nix does not say where the source is: run it as lib.object builds it\n" 1))))
+
+(ert-deftest bardo-check-is-one-and-holds-or-fails ()
+  (let ((check (lambda (answer &rest argv)
+                 (bardo-test--verb (bardo-nix-check) argv `((,(bardo-test--build "checks.x86_64-linux.test") . ,answer))))))
+    ;; A dry run checks as well: it is a reading.
+    (dolist (more '(nil ("--dry-run")))
+      (should (equal (apply check '(ok "/nix/store/x-test\n") "name=test" more) '("\"/nix/store/x-test\"\n" "" 0))))
+    (should (equal (funcall check '(err (exit 1 "" "a test fails\n")) "name=test")
+                   '("" "a test fails\ncheck: test does not hold\n" 1)))
+    (should (equal (nth 2 (funcall check nil "name=a b")) 2))))
+
+(ert-deftest bardo-package-gives-where-it-is-built ()
+  (should (equal (bardo-test--verb (bardo-nix-package "site" "") nil
+                                   `((,(bardo-test--build "site") . (ok "/nix/store/x-site\n"))))
+                 '("\"/nix/store/x-site\"\n" "" 0))))
+
+(defconst bardo-test--tag '("gh" "api" "repos/avit-io/bardo/git/ref/tags/v0.3.0"))
+
+(defconst bardo-test--create
+  `("gh" "release" "create" "v0.3.0" "--repo" "avit-io/bardo" "--target" ,bardo-test--rev
+    "--title" "v0.3.0" "--generate-notes"))
+
+(defconst bardo-test--no-tag
+  `(,bardo-test--tag . (err (exit 1 "" "gh: Not Found (HTTP 404)\n"))))
+
+(ert-deftest bardo-release-tags-the-commit-it-is-asked-at ()
+  (let ((release (bardo-github-release "avit-io/bardo")))
+    ;; The story says that GitHub has no such tag, and what gh tells of the release.
+    (should (equal (bardo-test--verb release '("version=0.3.0")
+                                     `(,bardo-test--no-tag (,bardo-test--create . (ok "https://github.com/…\n")))
+                                     bardo-test--rev)
+                   '("\"v0.3.0\"\n" "gh: Not Found (HTTP 404)\nhttps://github.com/…\n" 0)))
+    ;; Predicted, the tag is asked for real, and the release is said and not made.
+    (should (equal (car (bardo-test--verb release '("version=0.3.0" "--predict") (list bardo-test--no-tag)
+                                          bardo-test--rev))
+                   "\"v0.3.0\"\n"))))
+
+(ert-deftest bardo-a-version-is-released-once ()
+  (pcase-let ((`(,out ,err ,code)
+               (bardo-test--verb (bardo-github-release "avit-io/bardo") '("version=0.3.0")
+                                 `((,bardo-test--tag . (ok "{\"ref\":\"refs/tags/v0.3.0\"}\n")))
+                                 bardo-test--rev)))
+    (should (equal (list out code) '("" 1)))
+    (should (string-search "v0.3.0 of avit-io/bardo is there already" err))))
+
+(ert-deftest bardo-release-asks-a-version-and-a-commit ()
+  (let ((release (bardo-github-release "avit-io/bardo")))
+    (pcase-let ((`(,out ,err ,code) (bardo-test--verb release '("version=v0.3") nil bardo-test--rev)))
+      (should (equal (list out code) '("" 2)))
+      (should (string-search "version=v0.3 is not one" err)))
+    (should (equal (bardo-test--verb release '("version=0.3.0") nil)
+                   '("" "release: the tree has changes that are not committed: a version is of a commit\n" 1)))
+    ;; If GitHub does not answer, it is not taken for a tag that is not there.
+    (should (equal (nth 2 (bardo-test--verb release '("version=0.3.0")
+                                            `((,bardo-test--tag . (err (exit 4 "" "HTTP 401: Bad credentials\n"))))
+                                            bardo-test--rev))
+                   1))))
+
+(defconst bardo-test--git "/tmp/tmp.git")
+(defconst bardo-test--site "/nix/store/x-bardo-site")
+
+(defconst bardo-test--pages-build
+  '("gh" "api" "--method" "POST" "repos/avit-io/bardo/pages/builds"))
+
+(defconst bardo-test--published
+  (let ((git `("git" "--git-dir" ,bardo-test--git "--work-tree" ,bardo-test--site
+               "-c" "user.name=bardo" "-c" "user.email=bardo@localhost"
+               "-c" "credential.helper=" "-c" "credential.helper=!gh auth git-credential")))
+    `((("mktemp" "-d") . (ok ,(concat bardo-test--git "\n")))
+      ((,@git "init" "--quiet") . (ok ""))
+      ((,@git "add" "--all") . (ok ""))
+      ((,@git "commit" "--quiet" "--message" ,(concat "The site at " bardo-test--rev)) . (ok ""))
+      ((,@git "push" "--force" "--quiet" "https://github.com/avit-io/bardo" "HEAD:refs/heads/gh-pages") . (ok ""))
+      (,bardo-test--pages-build . (ok ""))))
+  "The world in which the site of the bard is published.")
+
+(defun bardo-test--pages (commands &optional rev &rest more)
+  "What `pages' gives for the site, where COMMANDS answer, at REV, with MORE words."
+  (bardo-test--verb (bardo-github-pages "avit-io/bardo") (cons (concat "site=" bardo-test--site) more) commands rev))
+
+(ert-deftest bardo-pages-makes-the-site-the-branch-gh-pages ()
+  (should (equal (bardo-test--pages bardo-test--published bardo-test--rev)
+                 '("\"https://avit-io.github.io/bardo/\"\n" "" 0)))
+  ;; Predicted, nothing is pushed: what is missing from the world is not asked.
+  (should (equal (car (bardo-test--pages (seq-take bardo-test--published 1) bardo-test--rev "--predict"))
+                 "\"https://avit-io.github.io/bardo/\"\n"))
+  ;; A tree with changes not committed has no site to publish, and a site is one of the store.
+  (should (equal (bardo-test--pages bardo-test--published)
+                 '("" "pages: the tree has changes that are not committed: a site is of a commit\n" 1)))
+  (should (equal (nth 2 (bardo-test--verb (bardo-github-pages "avit-io/bardo") '("site=/home") nil bardo-test--rev)) 2)))
+
+(ert-deftest bardo-pages-says-that-github-does-not-build ()
+  (pcase-let ((`(,out ,err ,code)
+               (bardo-test--pages `((,bardo-test--pages-build . (err (exit 1 "" "gh: Not Found (HTTP 404)\n")))
+                                    ,@(butlast bardo-test--published))
+                                  bardo-test--rev)))
+    (should (equal (list out code) '("" 1)))
+    (should (string-search "is pushed, but GitHub does not build it: gh: Not Found (HTTP 404)" err))))
+
+;;;; The functions of ci/, through the gateway
+
+(defun bardo-test--ci (message &optional test)
+  "What the gateway gives for MESSAGE, with --yes, where the check test answers TEST."
+  (concione-world
+   message
+   :objects (list (concione-world-object
+                   "bardo"
+                   `(,(car (bardo-nix-checks)) (nil . ("module-aws" "test")))
+                   `(,(car (bardo-nix-check)) (("name=module-aws") . "/nix/store/x-aws")
+                     (("name=test") . ,(or test "/nix/store/x-test")))
+                   `(,(car (bardo-nix-package "site" "")) (nil . ,bardo-test--site))
+                   `(,(car (bardo-github-release "avit-io/bardo")) (("version=0.3.0") . "v0.3.0"))
+                   `(,(car (bardo-github-pages "avit-io/bardo"))
+                     ((,(concat "site=" bardo-test--site)) . "https://avit-io.github.io/bardo/"))))
+   :functions (with-temp-buffer
+                (insert-file-contents (getenv "BARDO_FUNCTIONS"))
+                (buffer-string))
+   :options '("--yes")))
+
+(defun bardo-test--asked (out)
+  "The verbs of the steps of OUT, in order."
+  (seq-keep (lambda (step) (pcase step (`(step (,verb . ,_) . ,_) verb)))
+            (car (read-from-string (format "(%s)" out)))))
+
+(ert-deftest bardo-ci-releases-and-publishes-where-the-checks-hold ()
+  (pcase-dolist (`(,message ,done . ,then)
+                 '(("(check :at \"main\")" "(done (\"/nix/store/x-aws\" \"/nix/store/x-test\"))")
+                   ("(release :version \"0.3.0\")" "(done \"v0.3.0\")" bardo/release)
+                   ("(publish)" "(done \"https://avit-io.github.io/bardo/\")" bardo/site bardo/pages)))
+    (pcase-let ((`(,out ,_ ,code) (bardo-test--ci message)))
+      (should (equal code 0))
+      (should (string-search done out))
+      ;; Every check is a step, and only then what follows.
+      (should (equal (remq 'pin (bardo-test--asked out))
+                     `(bardo/checks bardo/check bardo/check ,@then))))))
+
+(ert-deftest bardo-ci-touches-nothing-where-a-check-does-not-hold ()
+  (dolist (message '("(release :version \"0.3.0\")" "(publish)"))
+    (pcase-let ((`(,out ,err ,code) (bardo-test--ci message '(fails 1 "it does not hold\n"))))
+      (should (equal code 1))
+      (should (string-search "bardo/check" err))
+      (should (equal (remq 'pin (bardo-test--asked out)) '(bardo/checks bardo/check))))))
+
+(ert-deftest bardo-ci-refuses-a-wrong-version-before-the-checks ()
+  (pcase-let ((`(,out ,_ ,code) (bardo-test--ci "(release :version \"v0.3\")")))
+    (should (equal code 2))
+    (should-not (bardo-test--asked out))))
 
 (provide 'bardo-test)
 ;;; bardo-test.el ends here

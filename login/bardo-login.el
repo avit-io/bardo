@@ -24,7 +24,7 @@
 (defun bardo-way (what pattern enter)
   "A way to enter a place: WHAT the place is, in words, and how it is written.
 PATTERN is the regexp of the whole place.  ENTER takes the place and what each
-group of PATTERN matched, nil if nothing, and gives the plan of the access."
+group of PATTERN matched, nil if nothing, and gives the access."
   (list what pattern enter))
 
 (defun bardo--login (ways)

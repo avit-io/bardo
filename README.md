@@ -1,5 +1,7 @@
 # Bardo
 
+Il sito: [avit-io.github.io/bardo](https://avit-io.github.io/bardo/).
+
 Verbi di tecnologie, già scritti, per i repository che rispondono a
 [Concione](https://github.com/avit-io/concione). Un repository prende quelli che gli servono e li
 offre fra i suoi.
@@ -39,6 +41,8 @@ login: no way into resourceGroups/shop/…: it takes an ECR registry, REGISTRY/N
 | `azure` | `bardo-aks`                                                         | `az`            |
 | `prometheus` | `bardo-in-pod`, dove sta; `bardo-query`, una domanda; `bardo-horizon`, il verbo che dice quanto indietro arriva | `kubectl` |
 | `slo`   | `bardo-burn`, il budget speso; `bardo-busy`, `bardo-failing`, `bardo-slow`: traffico, errori e latenza di ogni servizio (RED) | niente |
+| `nix` | `bardo-nix-checks`, i nomi delle prove di un flake; `bardo-nix-check`, una; `bardo-nix-package`, un pacchetto costruito; `bardo-nix`, una domanda a nix | `nix` |
+| `github` | `bardo-github-release`, il verbo che rilascia una versione: il tag `vX.Y.Z` su un commit, e la release; `bardo-github-pages`, il verbo che pubblica un sito costruito sul ramo `gh-pages` | `gh`, `git` |
 
 ## Quanto budget resta
 
@@ -49,9 +53,8 @@ promessa del 99,9% ha un budget di 0.001:
 (defconst shop-prometheus
   (bardo-in-pod "monitoring" "statefulset/prometheus" "prometheus"))
 
-(bardo-query shop-prometheus access "avg_over_time(checkout:errors:ratio[7d])"
-  (lambda (samples)
-    (concione-give (bardo-burn (cdar samples) 0.001))))
+(let ((samples (bardo-query shop-prometheus access "avg_over_time(checkout:errors:ratio[7d])")))
+  (bardo-burn (cdar samples) 0.001))
 ```
 
 Con un errore dello 0,04% dà `(:burn 0.4 :left 0.6)`: speso il 40% del budget della settimana. Un campione
@@ -72,6 +75,40 @@ passargli anche un modulo suo: sono le stesse tre cose.
 Ciò che si ripete in più repository, è di una tecnologia e non di chi la usa. Quali ambienti ci
 sono, come si chiamano i cluster, che cosa viene dopo che cosa: quello è di chi compone.
 
+## La CI e la CD
+
+Il bardo si controlla, si rilascia e pubblica il suo sito con Concione, come chiunque usi i suoi
+moduli. È un oggetto con cinque verbi, `checks`, `check`, `site`, `pages` e `release`, presi da `nix` e
+`github` ([verbs.el](verbs.el)), e ha un gateway suo, `.#ci`, che conosce solo il bardo e le
+funzioni che li legano, [ci/functions.el](ci/functions.el):
+
+```sh
+nix run .#ci -- '(check :at "main")'                       # le prove a main, o a un commit
+nix run .#ci -- --dry-run '(release :version "0.3.0")'     # che cosa farebbe il rilascio
+nix run .#ci -- --yes '(release :version "0.3.0")'         # le prove all'ultimo main, poi il tag v0.3.0
+nix run .#ci -- --dry-run '(publish)'                      # le prove all'ultimo main, e che cosa pubblicherebbe
+```
+
+Il [workflow](.github/workflows/ci.yml) non fa altro che mandare uno di questi messaggi:
+
+- a ogni pull request, `check` al suo commit;
+- a ogni push su `main`, `--yes '(publish)'`: le prove e poi il sito. Solo `main`, e lo dice la funzione:
+  `publish` non prende un ramo, e `--yes` il workflow lo dà solo lì;
+- a mano da Actions, con una versione, `release`, a secco finché non si toglie la spunta.
+
+Ciò che gira su GitHub si rifà uguale a mano.
+
+Un altro repository fa lo stesso con le stesse righe: prende `nix` e `github` fra i suoi moduli,
+offre i loro verbi col suo nome, e scrive il suo catalogo e le sue funzioni.
+
+## Il sito
+
+È in Org, come quello di Concione: [sito/index.org](sito/index.org), e una pagina per ogni modulo, che
+[tools/sito.el](tools/sito.el) scrive da ciò che il modulo dice di sé nel codice, il commento in testa e
+ciò che offre. Così non resta indietro. `nix build .#site` lo costruisce; è una delle prove, e un sito
+che non si costruisce fa fallire `check`. GitHub Pages lo serve dal ramo `gh-pages`,
+che va scelto una volta in Settings → Pages.
+
 ## Le prove
 
-`nix flake check`.
+`nix flake check` prova l'albero che si ha davanti; `nix run .#ci -- '(check)'` prova `main` com'è su GitHub.

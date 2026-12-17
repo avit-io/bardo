@@ -1,0 +1,53 @@
+#+title: Bardo
+#+subtitle: Verbi di tecnologie, già scritti, per i repository che rispondono a Concione
+
+Un repository che risponde a [[https://avit-io.github.io/concione/][Concione]] prende dal bardo i
+verbi che gli servono e li offre fra i suoi. Ciò che sta qui si ripete in più repository ed è di
+una tecnologia, non di chi la usa: quali ambienti ci sono, come si chiamano i cluster, che cosa
+viene dopo che cosa, quello è di chi compone.
+
+* Un esempio
+
+Un repository entra in un registro ECR e in un cluster EKS. Lo dice nel suo script:
+
+#+begin_src elisp
+(require 'bardo-aws)
+
+(concione-verb-main
+ (append shop-verbs
+         (list (bardo-login bardo-ecr bardo-eks))))
+#+end_src
+
+e nel suo flake nomina il modulo, e nient'altro:
+
+#+begin_src nix
+packages.x86_64-linux.object = concione.lib.object pkgs
+  ({ inherit self; } // bardo.lib.resolve pkgs [ bardo.lib.modules.aws ]);
+#+end_src
+
+Un modulo dice in =modules.nix= il suo Lisp, i programmi che esegue e i moduli che usa;
+=resolve= segue gli =uses= e dà a =lib.object= ciò che serve, una volta ciascuno.
+
+* I moduli
+
+Ogni pagina è scritta da ciò che il modulo dice di sé nel suo codice: il commento in testa, e
+ciò che offre a chi lo prende.
+
+# moduli
+
+* La CI e la CD
+
+Il bardo si controlla, si rilascia e pubblica questo sito con Concione, come chiunque usi i suoi
+moduli. È un oggetto con cinque verbi, =checks=, =check=, =site=, =pages= e =release=, e un gateway
+suo, =.#ci=, conosce le funzioni che li legano:
+
+#+begin_src sh
+nix run .#ci -- '(check :at "main")'
+nix run .#ci -- --dry-run '(release :version "0.3.0")'
+nix run .#ci -- --dry-run '(publish)'
+#+end_src
+
+Il workflow di GitHub manda solo uno di questi messaggi, e ciò che fa lì si rifà uguale a mano.
+Una pull request è provata; un push su =main= è provato e il suo sito pubblicato: =publish= non
+prende un ramo, e =--yes= il workflow lo dice solo lì. Anche questo sito è una delle prove: se
+non si costruisce, =check= fallisce.

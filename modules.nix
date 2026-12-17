@@ -7,6 +7,8 @@ let
     azure = { lisp = ./azure; programs = pkgs: [ pkgs.azure-cli ]; uses = [ modules.login ]; };
     prometheus = { lisp = ./prometheus; programs = pkgs: [ pkgs.kubectl ]; uses = [ ]; };
     slo = { lisp = ./slo; programs = _: [ ]; uses = [ modules.prometheus ]; };
+    nix = { lisp = ./nix; programs = pkgs: [ pkgs.nix ]; uses = [ ]; };
+    github = { lisp = ./github; programs = pkgs: [ pkgs.gh pkgs.git pkgs.coreutils ]; uses = [ ]; };
   };
 in
 {

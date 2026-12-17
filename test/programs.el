@@ -13,7 +13,8 @@
   (pcase form
     (`(,(or 'concione-ask 'concione-live) (,(or '\` 'quote) (,(and program (pred stringp)) . ,_)) . ,rest)
      (cons program (bardo-programs rest)))
-    (`(concione-input ,_ (,(or '\` 'quote) (,(and program (pred stringp)) . ,_))) (list program))
+    (`(,(or 'concione-input 'concione-told) ,_ (,(or '\` 'quote) (,(and program (pred stringp)) . ,_)))
+     (list program))
     (`(,one . ,rest) (append (bardo-programs one) (bardo-programs rest)))))
 
 (defun bardo-programs-batch ()

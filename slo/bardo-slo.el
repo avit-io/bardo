@@ -5,9 +5,9 @@
 ;; `bardo-burn'.
 ;;
 ;; RED is of every service behind one frontier, as who observes the traffic sees it:
-;; `bardo-busy' the rate, `bardo-failing' the errors, `bardo-slow' the duration.  Each is the
-;; plan of a verb, of its words as it has them, PAIRS; of where Prometheus is, a
-;; `bardo-in-pod'; and of FRONTIER, a function that goes on with its K of a plist:
+;; `bardo-busy' the rate, `bardo-failing' the errors, `bardo-slow' the duration.  Each is what
+;; a verb gives, of its words as it has them, PAIRS; of where Prometheus is, a
+;; `bardo-in-pod'; and of FRONTIER, a function of nothing that gives a plist:
 ;;
 ;;   (:requests SERIES :code LABEL :duration SERIES :label LABEL :select SELECTOR)
 ;;
@@ -16,7 +16,7 @@
 ;;
 ;;   (defun shop-busy (pairs _input)
 ;;     (bardo-busy pairs shop-prometheus
-;;                 (lambda (k) (funcall k `(:label "service" :select "job=\"edge\"" ,@bardo-traefik)))))
+;;                 (lambda () `(:label "service" :select "job=\"edge\"" ,@bardo-traefik))))
 ;;
 ;; FRONTIER is asked after the words are found right: a wrong call asks nothing.
 
@@ -60,45 +60,37 @@ minus it.  Both are nil if ERROR is, or if there is no budget: not known."
   (when (string-match "\\`\\([0-9]+\\(?:\\.[0-9]+\\)?\\)%\\'" text)
     (/ (string-to-number (match-string 1 text)) 100.0)))
 
-(defun bardo--services (where access frontier query k)
-  "The plan of K with what QUERY gives by service of FRONTIER, an alist.
+(defun bardo--services (where access frontier query)
+  "What QUERY gives by service of FRONTIER, an alist.
 WHERE and ACCESS are those of `bardo-query'."
-  (bardo-query where access query
-               (lambda (samples) (funcall k (bardo-by (intern (plist-get frontier :label)) samples)))))
+  (bardo-by (intern (plist-get frontier :label)) (bardo-query where access query)))
 
 (defun bardo-busy (pairs where frontier)
   "The requests a second of each service over a window, and the same a week before.
 PAIRS has `window' and `access'; see the commentary for WHERE and FRONTIER.
 It gives (:window :services), each (:service :rps :before-rps :change)."
-  (bardo-checked
-   "busy" pairs (list bardo-window)
-   (lambda ()
-     (funcall
-      frontier
-      (lambda (frontier)
-        (let-alist pairs
-          (pcase-let* (((map :label :requests :select) frontier)
-                       (rate (lambda (offset)
-                               (format "sum by (%s) (rate(%s{%s}[%s]%s))" label requests select .window offset))))
-            (bardo--services
-             where .access frontier (funcall rate "")
-             (lambda (now)
-               (bardo--services
-                where .access frontier (funcall rate " offset 7d")
-                (lambda (before)
-                  (concione-give
-                   (list :window .window
-                         :services
-                         (seq-sort-by
-                          (lambda (service) (plist-get service :rps)) #'>
-                          (seq-map (lambda (name)
-                                     (let ((rps (alist-get name now 0 nil #'equal))
-                                           (then (alist-get name before nil nil #'equal)))
-                                       (list :service name :rps (bardo--round rps 3)
-                                             :before-rps (and then (bardo--round then 3))
-                                             :change (and then (> then 0)
-                                                          (bardo--round (1- (/ rps (float then))) 3)))))
-                                   (seq-uniq (append (mapcar #'car now) (mapcar #'car before))))))))))))))))))
+  (bardo-checked "busy" pairs (list bardo-window))
+  (let-alist pairs
+    (pcase-let* ((frontier (funcall frontier))
+                 ((map :label :requests :select) frontier)
+                 (rate (lambda (offset)
+                         (bardo--services
+                          where .access frontier
+                          (format "sum by (%s) (rate(%s{%s}[%s]%s))" label requests select .window offset))))
+                 (now (funcall rate ""))
+                 (before (funcall rate " offset 7d")))
+      (list :window .window
+            :services
+            (seq-sort-by
+             (lambda (service) (plist-get service :rps)) #'>
+             (seq-map (lambda (name)
+                        (let ((rps (alist-get name now 0 nil #'equal))
+                              (then (alist-get name before nil nil #'equal)))
+                          (list :service name :rps (bardo--round rps 3)
+                                :before-rps (and then (bardo--round then 3))
+                                :change (and then (> then 0)
+                                             (bardo--round (1- (/ rps (float then))) 3)))))
+                      (seq-uniq (append (mapcar #'car now) (mapcar #'car before)))))))))
 
 (defun bardo-failing (pairs where frontier)
   "The services whose share of answers 5xx is over a share, over a window.
@@ -106,66 +98,55 @@ PAIRS has `over', a percentage; `least', the requests a second below which a
 service is not counted; `window' and `access'.  See the commentary for WHERE
 and FRONTIER.  It gives (:over :least-rps :window :count :services), each
 \(:service :errors-share :errors-rps :rps)."
-  (bardo-checked
-   "failing" pairs (list bardo-window
-                         (list 'over #'bardo--share "a percentage, as 1% or 0.5%")
-                         (list 'least (lambda (text) (string-match-p "\\`[0-9]+\\(\\.[0-9]+\\)?\\'" text))
-                               "requests a second, as 0.1"))
-   (lambda ()
-     (funcall
-      frontier
-      (lambda (frontier)
-        (let-alist pairs
-          (pcase-let* (((map :label :requests :code :select) frontier)
-                       (rate (lambda (select)
-                               (format "sum by (%s) (rate(%s{%s}[%s]))" label requests select .window))))
-            (bardo--services
-             where .access frontier (funcall rate (format "%s, %s=~\"5..\"" select code))
-             (lambda (errors)
-               (bardo--services
-                where .access frontier (funcall rate select)
-                (lambda (all)
-                  (let ((failing
-                         (seq-keep (pcase-lambda (`(,name . ,bad))
-                                     (let ((rps (alist-get name all 0 nil #'equal)))
-                                       (and (>= rps (string-to-number .least)) (> rps 0)
-                                            (> (/ bad (float rps)) (bardo--share .over))
-                                            (list :service name :errors-share (bardo--round (/ bad (float rps)) 3)
-                                                  :errors-rps (bardo--round bad 3) :rps (bardo--round rps 3)))))
-                                   errors)))
-                    (concione-give
-                     (list :over .over :least-rps (string-to-number .least) :window .window
-                           :count (length failing)
-                           :services (seq-sort-by (lambda (service) (plist-get service :errors-rps)) #'>
-                                                  failing)))))))))))))))
+  (bardo-checked "failing" pairs
+                 (list bardo-window
+                       (list 'over #'bardo--share "a percentage, as 1% or 0.5%")
+                       (list 'least (lambda (text) (string-match-p "\\`[0-9]+\\(\\.[0-9]+\\)?\\'" text))
+                             "requests a second, as 0.1")))
+  (let-alist pairs
+    (pcase-let* ((frontier (funcall frontier))
+                 ((map :label :requests :code :select) frontier)
+                 (rate (lambda (select)
+                         (bardo--services
+                          where .access frontier
+                          (format "sum by (%s) (rate(%s{%s}[%s]))" label requests select .window))))
+                 (errors (funcall rate (format "%s, %s=~\"5..\"" select code)))
+                 (all (funcall rate select))
+                 (failing
+                  (seq-keep (pcase-lambda (`(,name . ,bad))
+                              (let ((rps (alist-get name all 0 nil #'equal)))
+                                (and (>= rps (string-to-number .least)) (> rps 0)
+                                     (> (/ bad (float rps)) (bardo--share .over))
+                                     (list :service name :errors-share (bardo--round (/ bad (float rps)) 3)
+                                           :errors-rps (bardo--round bad 3) :rps (bardo--round rps 3)))))
+                            errors)))
+      (list :over .over :least-rps (string-to-number .least) :window .window
+            :count (length failing)
+            :services (seq-sort-by (lambda (service) (plist-get service :errors-rps)) #'> failing)))))
 
 (defun bardo-slow (pairs where frontier)
   "The services whose latency at a quantile is over a latency, over a window.
 PAIRS has `quantile', `over', `window' and `access'; see the commentary for
 WHERE and FRONTIER.  It gives (:quantile :over :window :count :services), each
 \(:service :latency-seconds)."
-  (bardo-checked
-   "slow" pairs (list bardo-window
-                      (list 'over #'bardo--seconds "a number and ms or s, as 200ms")
-                      (list 'quantile (lambda (text) (< 0 (string-to-number text) 1))
-                            "a number between 0 and 1, as 0.99"))
-   (lambda ()
-     (funcall
-      frontier
-      (lambda (frontier)
-        (let-alist pairs
-          (pcase-let (((map :label :duration :select) frontier))
-            (bardo--services
-             where .access frontier
-             (format "histogram_quantile(%s, sum by (le, %s) (rate(%s{%s}[%s]))) > %s"
-                     (string-to-number .quantile) label duration select .window (bardo--seconds .over))
-             (lambda (slow)
-               (concione-give
-                (list :quantile (string-to-number .quantile) :over .over :window .window :count (length slow)
-                      :services (seq-sort-by (lambda (service) (plist-get service :latency-seconds)) #'>
-                                             (seq-map (pcase-lambda (`(,name . ,latency))
-                                                        (list :service name :latency-seconds (bardo--round latency 3)))
-                                                      slow)))))))))))))
+  (bardo-checked "slow" pairs
+                 (list bardo-window
+                       (list 'over #'bardo--seconds "a number and ms or s, as 200ms")
+                       (list 'quantile (lambda (text) (< 0 (string-to-number text) 1))
+                             "a number between 0 and 1, as 0.99")))
+  (let-alist pairs
+    (pcase-let* ((frontier (funcall frontier))
+                 ((map :label :duration :select) frontier)
+                 (slow (bardo--services
+                        where .access frontier
+                        (format "histogram_quantile(%s, sum by (le, %s) (rate(%s{%s}[%s]))) > %s"
+                                (string-to-number .quantile) label duration select .window
+                                (bardo--seconds .over)))))
+      (list :quantile (string-to-number .quantile) :over .over :window .window :count (length slow)
+            :services (seq-sort-by (lambda (service) (plist-get service :latency-seconds)) #'>
+                                   (seq-map (pcase-lambda (`(,name . ,latency))
+                                              (list :service name :latency-seconds (bardo--round latency 3)))
+                                            slow))))))
 
 (provide 'bardo-slo)
 ;;; bardo-slo.el ends here
