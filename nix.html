@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<!-- 2026-12-17 Thu 14:00 -->
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>nix</title>
+<meta name="author" content="Nix build user" />
+<meta name="generator" content="Org Mode" />
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="ocra.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="preamble" class="status">
+<nav><a href="index.html">Bardo</a></nav>
+</div>
+<div id="content" class="content">
+<header>
+<h1 class="title">nix</h1>
+<p class="subtitle" role="doc-subtitle">Nix: the checks of a flake, one by one, and its packages</p>
+</header><nav id="table-of-contents" role="doc-toc">
+<h2>Indice</h2>
+<div id="text-table-of-contents" role="doc-toc">
+<ul>
+<li><a href="#org2a9f743">Che cosa offre</a>
+<ul>
+<li><a href="#org28efb86"><code>(bardo-nix command &amp;rest words)</code></a></li>
+<li><a href="#orga0cc99d"><code>(bardo-nix-checks)</code></a></li>
+<li><a href="#org4d155d4"><code>(bardo-nix-check)</code></a></li>
+<li><a href="#org6c9b3fc"><code>(bardo-nix-package name doc)</code></a></li>
+</ul>
+</li>
+</ul>
+</div>
+</nav>
+<p>
+Il modulo <code>bardo.lib.modules.nix</code>, in <a href="https://github.com/avit-io/bardo/tree/main/providers/nix">providers/nix/</a>.
+</p>
+
+<p>
+What the flake of a repository has, as verbs: which checks, each of them, and a package.
+Each does one thing and gives its value, and who composes binds them:
+</p>
+
+<div class="org-src-container">
+<pre class="src src-elisp"><code>(concione-verb-main (list (bardo-nix-checks) (bardo-nix-check)
+                          (bardo-nix-package "site" "The site of the shop, built.")))
+
+(cl-defun check (&amp;key at)
+  (mapcar (lambda (name) (shop/check :at at :name name)) (shop/checks :at at)))
+</code></pre>
+</div>
+
+<p>
+They are of the commit the verb is asked at, at the revisions its flake.lock names: what is
+pushed meanwhile does not change what is built.  They are readings: a dry run builds too.
+</p>
+<div id="outline-container-org2a9f743" class="outline-2">
+<h2 id="org2a9f743">Che cosa offre</h2>
+<div class="outline-text-2" id="text-org2a9f743">
+</div>
+<div id="outline-container-org28efb86" class="outline-3">
+<h3 id="org28efb86"><code>(bardo-nix command &amp;rest words)</code></h3>
+<div class="outline-text-3" id="text-org28efb86">
+<p>
+What nix COMMAND answers with WORDS.
+</p>
+</div>
+</div>
+<div id="outline-container-orga0cc99d" class="outline-3">
+<h3 id="orga0cc99d"><code>(bardo-nix-checks)</code></h3>
+<div class="outline-text-3" id="text-orga0cc99d">
+<p>
+The verb <code>checks</code>, the names of the checks, for <code>concione-verb-main</code>.
+</p>
+</div>
+</div>
+<div id="outline-container-org4d155d4" class="outline-3">
+<h3 id="org4d155d4"><code>(bardo-nix-check)</code></h3>
+<div class="outline-text-3" id="text-org4d155d4">
+<p>
+The verb <code>check</code>, one check of the flake, for <code>concione-verb-main</code>.
+</p>
+</div>
+</div>
+<div id="outline-container-org6c9b3fc" class="outline-3">
+<h3 id="org6c9b3fc"><code>(bardo-nix-package name doc)</code></h3>
+<div class="outline-text-3" id="text-org6c9b3fc">
+<p>
+The verb NAME, which builds the package NAME of the flake; DOC says what it is.
+For <code>concione-verb-main</code>.
+</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

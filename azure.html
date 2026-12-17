@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<!-- 2026-12-17 Thu 14:00 -->
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>azure</title>
+<meta name="author" content="Nix build user" />
+<meta name="generator" content="Org Mode" />
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="ocra.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="preamble" class="status">
+<nav><a href="index.html">Bardo</a></nav>
+</div>
+<div id="content" class="content">
+<header>
+<h1 class="title">azure</h1>
+<p class="subtitle" role="doc-subtitle">Azure: the access to a cluster of AKS</p>
+</header><nav id="table-of-contents" role="doc-toc">
+<h2>Indice</h2>
+<div id="text-table-of-contents" role="doc-toc">
+<ul>
+<li><a href="#org925aee4">Che cosa offre</a>
+<ul>
+<li><a href="#orged4a924"><code>(bardo-azure-aks-kubeconfig group name &amp;optional subscription)</code></a></li>
+</ul>
+</li>
+</ul>
+</div>
+</nav>
+<p>
+Il modulo <code>bardo.lib.modules.azure</code>, in <a href="https://github.com/avit-io/bardo/tree/main/providers/azure">providers/azure/</a>.
+</p>
+
+<p>
+What <code>az</code> gives, with its own login.  For the verb <code>login</code> there is the module login-azure.
+</p>
+<div id="outline-container-org925aee4" class="outline-2">
+<h2 id="org925aee4">Che cosa offre</h2>
+<div class="outline-text-2" id="text-org925aee4">
+</div>
+<div id="outline-container-orged4a924" class="outline-3">
+<h3 id="orged4a924"><code>(bardo-azure-aks-kubeconfig group name &amp;optional subscription)</code></h3>
+<div class="outline-text-3" id="text-orged4a924">
+<p>
+The kubeconfig that az gives for the cluster of AKS NAME, in the resource GROUP.
+It is of SUBSCRIPTION, or else of the one of the login.
+shortcut: it is as az gives it; with Entra ID it calls kubelogin, which then
+wants the az login of who uses it.  When that is needed, a token as for EKS.
+</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

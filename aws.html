@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<!-- 2026-12-17 Thu 14:00 -->
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>aws</title>
+<meta name="author" content="Nix build user" />
+<meta name="generator" content="Org Mode" />
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="ocra.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="preamble" class="status">
+<nav><a href="index.html">Bardo</a></nav>
+</div>
+<div id="content" class="content">
+<header>
+<h1 class="title">aws</h1>
+<p class="subtitle" role="doc-subtitle">AWS: the access to a registry of ECR, and to a cluster of EKS</p>
+</header><nav id="table-of-contents" role="doc-toc">
+<h2>Indice</h2>
+<div id="text-table-of-contents" role="doc-toc">
+<ul>
+<li><a href="#org2c04b1b">Che cosa offre</a>
+<ul>
+<li><a href="#org7ade3c9"><code>(bardo-aws-ecr-password region)</code></a></li>
+<li><a href="#org601b56b"><code>(bardo-aws-eks-kubeconfig region name context)</code></a></li>
+</ul>
+</li>
+</ul>
+</div>
+</nav>
+<p>
+Il modulo <code>bardo.lib.modules.aws</code>, in <a href="https://github.com/avit-io/bardo/tree/main/providers/aws">providers/aws/</a>.
+</p>
+
+<p>
+What <code>aws</code> gives, with the credential it finds.  For the verb <code>login</code> there is the module
+login-aws.
+</p>
+<div id="outline-container-org2c04b1b" class="outline-2">
+<h2 id="org2c04b1b">Che cosa offre</h2>
+<div class="outline-text-2" id="text-org2c04b1b">
+</div>
+<div id="outline-container-org7ade3c9" class="outline-3">
+<h3 id="org7ade3c9"><code>(bardo-aws-ecr-password region)</code></h3>
+<div class="outline-text-3" id="text-org7ade3c9">
+<p>
+The password of the registries of ECR in REGION, for the user AWS.
+</p>
+</div>
+</div>
+<div id="outline-container-org601b56b" class="outline-3">
+<h3 id="org601b56b"><code>(bardo-aws-eks-kubeconfig region name context)</code></h3>
+<div class="outline-text-3" id="text-org601b56b">
+<p>
+A kubeconfig for the cluster of EKS NAME in REGION, with a token of EKS.
+CONTEXT is what it calls the cluster.  It is for kubectl to read on its standard
+input.
+</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

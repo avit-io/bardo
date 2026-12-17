@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<!-- 2026-12-17 Thu 14:00 -->
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bardo</title>
+<meta name="author" content="Nix build user" />
+<meta name="generator" content="Org Mode" />
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="ocra.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="preamble" class="status">
+<nav><a href="index.html">Bardo</a></nav>
+</div>
+<div id="content" class="content">
+<header>
+<h1 class="title">Bardo</h1>
+<p class="subtitle" role="doc-subtitle">Verbi di tecnologie, già scritti, per i repository che rispondono a Concione</p>
+</header><p>
+Un repository che risponde a <a href="https://avit-io.github.io/concione/">Concione</a> prende dal bardo i
+verbi che gli servono e li offre fra i suoi. Ciò che sta qui si ripete in più repository ed è di
+una tecnologia, non di chi la usa: quali ambienti ci sono, come si chiamano i cluster, che cosa
+viene dopo che cosa, quello è di chi compone.
+</p>
+<div id="outline-container-org1be3fb9" class="outline-2">
+<h2 id="org1be3fb9">Un esempio</h2>
+<div class="outline-text-2" id="text-org1be3fb9">
+<p>
+Un repository entra in un registro ECR e in un cluster EKS. Lo dice nel suo script:
+</p>
+
+<div class="org-src-container">
+<pre class="src src-elisp"><code>(require 'bardo-login-aws)
+
+(concione-verb-main
+ (append shop-verbs
+         (list (bardo-login bardo-login-ecr bardo-login-eks))))
+</code></pre>
+</div>
+
+<p>
+e nel suo flake nomina il modulo, e nient'altro:
+</p>
+
+<div class="org-src-container">
+<pre class="src src-nix"><code>packages.x86_64-linux.object = concione.lib.object pkgs
+  ({ inherit self; } // bardo.lib.resolve pkgs [ bardo.lib.modules.login-aws ]);
+</code></pre>
+</div>
+
+<p>
+Un modulo dice in <code>modules.nix</code> il suo Lisp, i programmi che esegue e i moduli che usa;
+<code>resolve</code> segue gli <code>uses</code> e dà a <code>lib.object</code> ciò che serve, una volta ciascuno.
+</p>
+</div>
+</div>
+<div id="outline-container-org52f7309" class="outline-2">
+<h2 id="org52f7309">I moduli, in due livelli</h2>
+<div class="outline-text-2" id="text-org52f7309">
+<p>
+Ogni pagina è scritta da ciò che il modulo dice di sé nel suo codice: il commento in testa, e
+ciò che offre a chi lo prende.
+</p>
+</div>
+<div id="outline-container-org8d282ab" class="outline-3">
+<h3 id="org8d282ab">Le tecnologie</h3>
+<div class="outline-text-3" id="text-org8d282ab">
+<p>
+Ciascuna vale da sola: funzioni che danno valori, e i verbi che sono suoi. Non sa dei concetti.
+</p>
+
+<ul class="org-ul">
+<li><a href="aws.html"><code>aws</code></a>: AWS: the access to a registry of ECR, and to a cluster of EKS</li>
+<li><a href="azure.html"><code>azure</code></a>: Azure: the access to a cluster of AKS</li>
+<li><a href="github.html"><code>github</code></a>: GitHub: the release of a version, and a site on Pages</li>
+<li><a href="kubernetes.html"><code>kubernetes</code></a>: Kubernetes: what a container answers, asked from inside</li>
+<li><a href="nix.html"><code>nix</code></a>: Nix: the checks of a flake, one by one, and its packages</li>
+<li><a href="prometheus.html"><code>prometheus</code></a>: How a Prometheus is asked, and how far back it keeps</li>
+</ul>
+</div>
+</div>
+<div id="outline-container-org385f325" class="outline-3">
+<h3 id="org385f325">I concetti</h3>
+<div class="outline-text-3" id="text-org385f325">
+<p>
+Un concetto non nomina le tecnologie. Ciò che lo lega a una è un modulo a parte, come <code>login-aws</code>:
+una tecnologia in più è un modulo in più, qui o nel repository che lo usa, e il concetto non si tocca.
+</p>
+
+<ul class="org-ul">
+<li><a href="login.html"><code>login</code></a>: The verb <code>login</code>, made of the ways a repository enters by</li>
+<li><a href="login-aws.html"><code>login-aws</code></a>: The ways of <code>login</code> into AWS: a registry of ECR, a cluster of EKS</li>
+<li><a href="login-azure.html"><code>login-azure</code></a>: The ways of <code>login</code> into Azure: a cluster of AKS</li>
+<li><a href="red.html"><code>red</code></a>: The traffic of the services, RED: rate, errors, duration</li>
+<li><a href="slo.html"><code>slo</code></a>: The budget of a promise, and how fast it is spent</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="outline-container-orgbbcd499" class="outline-2">
+<h2 id="orgbbcd499">La CI e la CD</h2>
+<div class="outline-text-2" id="text-orgbbcd499">
+<p>
+Il bardo si controlla, si rilascia e pubblica questo sito con Concione, come chiunque usi i suoi
+moduli. È un oggetto con cinque verbi, <code>checks</code>, <code>check</code>, <code>site</code>, <code>pages</code> e <code>release</code>, e un gateway
+suo, <code>.#concione</code>, conosce le funzioni che li legano:
+</p>
+
+<div class="org-src-container">
+<pre class="src src-sh"><code>nix run .#concione -- '(check :at "main")'
+nix run .#concione -- --dry-run '(release :version "0.3.0")'
+nix run .#concione -- --dry-run '(publish)'
+</code></pre>
+</div>
+
+<p>
+Il workflow di GitHub manda solo uno di questi messaggi, e ciò che fa lì si rifà uguale a mano.
+Una pull request è provata; un push su <code>main</code> è provato e il suo sito pubblicato: <code>publish</code> non
+prende un ramo. Anche questo sito è una delle prove: se
+non si costruisce, <code>check</code> fallisce.
+</p>
+</div>
+</div>
+</div>
+</body>
+</html>

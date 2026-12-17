@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<!-- 2026-12-17 Thu 14:00 -->
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>login</title>
+<meta name="author" content="Nix build user" />
+<meta name="generator" content="Org Mode" />
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="ocra.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="preamble" class="status">
+<nav><a href="index.html">Bardo</a></nav>
+</div>
+<div id="content" class="content">
+<header>
+<h1 class="title">login</h1>
+<p class="subtitle" role="doc-subtitle">The verb <code>login</code>, made of the ways a repository enters by</p>
+</header><nav id="table-of-contents" role="doc-toc">
+<h2>Indice</h2>
+<div id="text-table-of-contents" role="doc-toc">
+<ul>
+<li><a href="#org1b00415">Che cosa offre</a>
+<ul>
+<li><a href="#org294d8a5"><code>(bardo-login-way what pattern enter)</code></a></li>
+<li><a href="#org7a90eb2"><code>(bardo-login &amp;rest ways)</code></a></li>
+</ul>
+</li>
+</ul>
+</div>
+</nav>
+<p>
+Il modulo <code>bardo.lib.modules.login</code>, in <a href="https://github.com/avit-io/bardo/tree/main/concepts/login">concepts/login/</a>.
+</p>
+
+<p>
+To enter a place is a step of its own: it enters with the credential the verb is run with,
+and gives the access as a secret.  It changes nothing.
+</p>
+
+<p>
+It knows no technology.  How a place is entered is a <code>bardo-login-way</code>, and a module apart
+has those of a provider: <code>bardo-login-ecr</code> and <code>bardo-login-eks</code> are of login-aws.  A
+repository may have its own.  Which ones it offers it says:
+</p>
+
+<div class="org-src-container">
+<pre class="src src-elisp"><code>(concione-verb-main (append shop-verbs (list (bardo-login bardo-login-ecr bardo-login-eks))))
+</code></pre>
+</div>
+
+<p>
+So the verb says the places it takes, and refuses any other.
+</p>
+<div id="outline-container-org1b00415" class="outline-2">
+<h2 id="org1b00415">Che cosa offre</h2>
+<div class="outline-text-2" id="text-org1b00415">
+</div>
+<div id="outline-container-org294d8a5" class="outline-3">
+<h3 id="org294d8a5"><code>(bardo-login-way what pattern enter)</code></h3>
+<div class="outline-text-3" id="text-org294d8a5">
+<p>
+A way to enter a place: WHAT the place is, in words, and how it is written.
+PATTERN is the regexp of the whole place.  ENTER takes the place and what each
+group of PATTERN matched, nil if nothing, and gives the access.
+</p>
+</div>
+</div>
+<div id="outline-container-org7a90eb2" class="outline-3">
+<h3 id="org7a90eb2"><code>(bardo-login &amp;rest ways)</code></h3>
+<div class="outline-text-3" id="text-org7a90eb2">
+<p>
+The verb <code>login</code> that enters by WAYS, for <code>concione-verb-main</code>.
+</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

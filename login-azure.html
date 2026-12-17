@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<!-- 2026-12-17 Thu 14:00 -->
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>login-azure</title>
+<meta name="author" content="Nix build user" />
+<meta name="generator" content="Org Mode" />
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="ocra.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="preamble" class="status">
+<nav><a href="index.html">Bardo</a></nav>
+</div>
+<div id="content" class="content">
+<header>
+<h1 class="title">login-azure</h1>
+<p class="subtitle" role="doc-subtitle">The ways of <code>login</code> into Azure: a cluster of AKS</p>
+</header><nav id="table-of-contents" role="doc-toc">
+<h2>Indice</h2>
+<div id="text-table-of-contents" role="doc-toc">
+<ul>
+<li><a href="#org682c0cb">Che cosa offre</a>
+<ul>
+<li><a href="#org76d5416"><code>bardo-login-aks</code></a></li>
+</ul>
+</li>
+</ul>
+</div>
+</nav>
+<p>
+Il modulo <code>bardo.lib.modules.login-azure</code>, in <a href="https://github.com/avit-io/bardo/tree/main/concepts/login-azure">concepts/login-azure/</a>.
+</p>
+
+<p>
+It is a <code>bardo-login-way</code>: what <code>bardo-azure</code> gives, for the place that is asked.
+</p>
+
+<div class="org-src-container">
+<pre class="src src-elisp"><code>(concione-verb-main (append shop-verbs (list (bardo-login bardo-login-aks))))
+</code></pre>
+</div>
+<div id="outline-container-org682c0cb" class="outline-2">
+<h2 id="org682c0cb">Che cosa offre</h2>
+<div class="outline-text-2" id="text-org682c0cb">
+</div>
+<div id="outline-container-org76d5416" class="outline-3">
+<h3 id="org76d5416"><code>bardo-login-aks</code></h3>
+<div class="outline-text-3" id="text-org76d5416">
+<p>
+The way into a cluster of AKS: the access is the kubeconfig that az gives.
+The subscription is the one the ID names, or else the one of the login.
+</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

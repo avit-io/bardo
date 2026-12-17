@@ -1,0 +1,217 @@
+@import url("https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,700;0,800;1,400&family=Alegreya+Sans:wght@500;700&family=IBM+Plex+Mono:ital,wght@0,400;0,600;1,400&display=swap");
+:root{color-scheme:light;--surface:#efe0b4;--surface-raised:#f7eed6;--surface-sunken:#e4d094;--ink:#15130f;--ink-muted:#594c33;--line:#15130f2e;--primary:#15130f;--on-primary:#efe0b4;--selection:#d6b866;--focus:#6e4f12;--cinabro:#9a3220;--terraverde:#43603a;--syn-keyword:#15130f;--syn-value:#38641f;--syn-apply:#2b5582;--syn-type:#1b5f58;--syn-special:#86490a;--syn-member:#6a4a2a;--search:#cbd2bd;--surface-lead:#d5dfe7;--surface-lead-strong:#b3c6d6;--syn-comment:#62553a;--syn-paren:#655535;--ocra:#d6b866;--ocra-pastello:#efe0b4;--ocra-terra:#8c6b27;--nero:#15130f;--font-display:"Alegreya", "Iowan Old Style", Palatino, Georgia, serif;--font-serif:"Alegreya", Charter, "Iowan Old Style", Georgia, serif;--font-sans:"Alegreya Sans", "Gill Sans", system-ui, sans-serif;--font-mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;--type-display:800 40px/48px var(--font-display);--type-headline:700 32px/40px var(--font-display);--type-title:700 24px/32px var(--font-display);--type-subtitle:700 20px/28px var(--font-display);--type-body:400 19px/32px var(--font-serif);--type-body-small:400 16px/24px var(--font-serif);--type-label:500 16px/24px var(--font-sans);--type-caption:500 14px/20px var(--font-sans);--type-code:400 15px/24px var(--font-mono);--type-code-small:400 13px/20px var(--font-mono);--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-6:24px;--space-8:32px;--space-10:40px;--space-12:48px;--space-16:64px;--radius-0:0;--radius-1:3px;--radius-paren:9999px;--border-1:1px;--border-2:2px;--duration-instant:0ms;--duration-short:120ms;--duration-medium:200ms;--easing-standard:cubic-bezier(0.2, 0, 0, 1);--easing-exit:cubic-bezier(0.3, 0, 1, 1);--measure:40em;--rail:16em;--breakpoint-wide:1000px;--breakpoint-small:600px;--focus-offset:2px}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){color-scheme:dark;--surface:#2a2418;--surface-raised:#342c1e;--surface-sunken:#201b11;--ink:#efe0b4;--ink-muted:#b5a57e;--line:#efe0b42e;--primary:#d6b866;--on-primary:#15130f;--selection:#5a4b2a;--focus:#f2d37a;--cinabro:#ee8f78;--terraverde:#a9c592;--syn-keyword:#f6ebc8;--syn-value:#a9c592;--syn-apply:#82b8db;--syn-type:#8dc5b2;--syn-special:#e0bd6a;--syn-member:#bfa887;--search:#3b4632;--surface-lead:#1d2a35;--surface-lead-strong:#2c4252;--syn-comment:#a6977a;--syn-paren:#a0957a;--ocra:#d6b866;--ocra-pastello:#efe0b4;--ocra-terra:#8c6b27;--nero:#15130f}}
+[data-theme="light"]{color-scheme:light;--surface:#efe0b4;--surface-raised:#f7eed6;--surface-sunken:#e4d094;--ink:#15130f;--ink-muted:#594c33;--line:#15130f2e;--primary:#15130f;--on-primary:#efe0b4;--selection:#d6b866;--focus:#6e4f12;--cinabro:#9a3220;--terraverde:#43603a;--syn-keyword:#15130f;--syn-value:#38641f;--syn-apply:#2b5582;--syn-type:#1b5f58;--syn-special:#86490a;--syn-member:#6a4a2a;--search:#cbd2bd;--surface-lead:#d5dfe7;--surface-lead-strong:#b3c6d6;--syn-comment:#62553a;--syn-paren:#655535;--ocra:#d6b866;--ocra-pastello:#efe0b4;--ocra-terra:#8c6b27;--nero:#15130f}
+[data-theme="dark"]{color-scheme:dark;--surface:#2a2418;--surface-raised:#342c1e;--surface-sunken:#201b11;--ink:#efe0b4;--ink-muted:#b5a57e;--line:#efe0b42e;--primary:#d6b866;--on-primary:#15130f;--selection:#5a4b2a;--focus:#f2d37a;--cinabro:#ee8f78;--terraverde:#a9c592;--syn-keyword:#f6ebc8;--syn-value:#a9c592;--syn-apply:#82b8db;--syn-type:#8dc5b2;--syn-special:#e0bd6a;--syn-member:#bfa887;--search:#3b4632;--surface-lead:#1d2a35;--surface-lead-strong:#2c4252;--syn-comment:#a6977a;--syn-paren:#a0957a;--ocra:#d6b866;--ocra-pastello:#efe0b4;--ocra-terra:#8c6b27;--nero:#15130f}
+/* Ocra's components. This stylesheet reads tokens and names nothing else: no colour, no size in
+   pixels (test/ocra-test.el checks it). The rules of the language hold in every line:
+   - shape says what a thing does: squared is eval (read it), round is apply (press it), slightly
+     rounded is where you write;
+   - depth is tone, never shadow;
+   - colour never speaks alone: an outcome has a word, a link an underline, a state a shape;
+   - nothing moves by itself, and nothing moves for who asked the system not to. */
+
+/* ---- The page ---- */
+
+/* An element that wears a theme wears its ground and its ink: a panel in the other theme. */
+[data-theme] { background: var(--surface); color: var(--ink); }
+
+body { margin: 0; background: var(--surface); color: var(--ink); font: var(--type-body); }
+::selection { background: var(--selection); color: var(--ink); }
+h1, h2 { font-family: var(--font-display); font-weight: 700; line-height: 1.2; margin: 0; }
+hr { border: 0; border-top: var(--border-1) solid var(--line); margin: var(--space-8) 0; }
+#affresco { padding: var(--space-10) max(var(--space-4), env(safe-area-inset-left, 0)); }
+
+/* The type scale, as classes, for where an element's own level is not the one it shows. */
+.type-display    { font: var(--type-display); }
+.type-headline   { font: var(--type-headline); }
+.type-title      { font: var(--type-title); }
+.type-subtitle   { font: var(--type-subtitle); }
+.type-body       { font: var(--type-body); }
+.type-body-small { font: var(--type-body-small); }
+.type-label      { font: var(--type-label); }
+.type-caption    { font: var(--type-caption); color: var(--ink-muted); }
+.type-code       { font: var(--type-code); }
+
+/* ---- Links: apply, and underlined, so that colour is not the only sign ---- */
+
+a { color: var(--syn-apply); text-decoration: underline; text-decoration-thickness: var(--border-1);
+    text-underline-offset: 0.18em; }
+a:hover { text-decoration-thickness: var(--border-2); }
+
+/* ---- Focus: one ring, everywhere ---- */
+
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible,
+textarea:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
+  outline: var(--border-2) solid var(--focus); outline-offset: var(--focus-offset);
+}
+
+/* ---- Buttons: apply. Round ends, like a parenthesis ---- */
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  font: var(--type-label); padding: var(--space-2) var(--space-4);
+  border: var(--border-2) solid var(--primary); border-radius: var(--radius-paren);
+  background: var(--primary); color: var(--on-primary); cursor: pointer; text-decoration: none;
+  transition: background-color var(--duration-short) var(--easing-standard),
+              border-color var(--duration-short) var(--easing-standard),
+              color var(--duration-short) var(--easing-standard);
+}
+.btn:hover { background: var(--focus); border-color: var(--focus); }
+.btn:active { background: var(--ink-muted); border-color: var(--ink-muted); }
+/* Quiet: the second action beside the first. Ink on the page, an edge of ink. */
+.btn--quiet { background: transparent; color: var(--ink); border-color: var(--ink); }
+.btn--quiet:hover, .btn--quiet:active { background: var(--surface-raised); border-color: var(--ink); }
+/* Text: the third, inside a sentence or a card's foot. Apply's colour, no edge. */
+.btn--text { background: transparent; color: var(--syn-apply); border-color: transparent; }
+.btn--text:hover, .btn--text:active { background: var(--surface-raised); border-color: transparent; }
+/* Compact: in a toolbar or a table row. */
+.btn--compact { font: var(--type-caption); padding: var(--space-1) var(--space-3); }
+/* Inert: what cannot be pressed now. The edge breaks, and the colour steps back. */
+.btn:disabled, .btn[aria-disabled="true"] {
+  background: transparent; color: var(--ink-muted); border-color: var(--ink-muted);
+  border-style: dashed; cursor: not-allowed;
+}
+
+/* ---- Fields: where you write. Slightly rounded, sunken ---- */
+
+input, textarea, select {
+  font: var(--type-label); color: var(--ink); background: var(--surface-sunken);
+  border: var(--border-1) solid var(--ink); border-radius: var(--radius-1);
+  padding: var(--space-2) var(--space-3);
+}
+textarea { font: var(--type-code); min-height: calc(4 * var(--space-6)); }
+input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: 1; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); padding: 0; }
+.field { display: grid; gap: var(--space-1); max-width: var(--measure); }
+.field > label, .field__label { font: var(--type-label); color: var(--ink); }
+.field__help { font: var(--type-caption); color: var(--ink-muted); }
+.field__error { font: var(--type-caption); color: var(--cinabro); }
+.field__error::before { content: "Errore: "; font-weight: 700; }
+.field--error input, .field--error textarea, .field--error select, [aria-invalid="true"] {
+  /* the edge doubles inside, so the field does not move: a line, not a shadow */
+  border-color: var(--cinabro); box-shadow: inset 0 0 0 var(--border-1) var(--cinabro);
+}
+
+/* ---- Cards: eval. Squared, one level up ---- */
+
+.card {
+  display: flex; flex-direction: column; gap: var(--space-4); max-width: 28em;
+  background: var(--surface-raised); padding: var(--space-6); border-radius: var(--radius-0);
+}
+.card__title { font: var(--type-subtitle); margin: 0; }
+.card__meta { font: var(--type-caption); color: var(--ink-muted); margin: 0; }
+.card__actions { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: auto; }
+.card--lead { background: var(--surface-lead); }
+.card--sunken { background: var(--surface-sunken); }
+.row { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+.digits { min-width: 2em; text-align: center; font: var(--type-code); font-weight: 600; }
+
+/* ---- Code: what the evaluator does with each word ---- */
+
+code, kbd, samp { font-family: var(--font-mono); font-size: 0.85em; }
+:not(pre) > code { background: var(--surface-sunken); padding: 0 0.2em; white-space: nowrap; }
+kbd { border: var(--border-1) solid var(--ink-muted); border-radius: var(--radius-1);
+      padding: 0 var(--space-1); background: var(--surface-raised); }
+.repl {
+  background: var(--surface-sunken); font: var(--type-code); padding: var(--space-6);
+  overflow-x: auto; border-radius: var(--radius-0); margin: 0;
+}
+.repl code { font-size: 1em; }
+.repl .val { display: block; color: var(--ink-muted); }
+.repl .val::before { content: "⇒ "; color: var(--ink-muted); }
+.syn-keyword { color: var(--syn-keyword); font-weight: 700; }
+.syn-born    { color: var(--syn-apply); font-weight: 700; }
+.syn-apply   { color: var(--syn-apply); }
+.syn-value   { color: var(--syn-value); }
+.syn-type    { color: var(--syn-type); font-style: italic; }
+.syn-special { color: var(--syn-special); }
+.syn-member  { color: var(--syn-member); }
+.syn-comment { color: var(--syn-comment); font-style: italic; }
+.syn-paren   { color: var(--syn-paren); }
+/* The short names of the first REPL, kept: .kw .str .com .par */
+.repl .kw { color: var(--syn-keyword); font-weight: 700; }
+.repl .str { color: var(--syn-value); }
+.repl .com { color: var(--syn-comment); font-style: italic; }
+.repl .par { color: var(--syn-paren); }
+
+/* ---- Outcomes: always a word first; the colour only agrees with it ---- */
+
+.outcome {
+  display: block; margin: var(--space-4) 0; padding: var(--space-3) var(--space-4);
+  background: var(--surface-raised); border-left: var(--border-2) solid var(--ink-muted);
+  max-width: var(--measure);
+}
+.outcome > strong:first-child { font-family: var(--font-sans); margin-right: var(--space-1); }
+.outcome--error   { border-left-color: var(--cinabro); }
+.outcome--error > strong:first-child   { color: var(--cinabro); }
+.outcome--success { border-left-color: var(--terraverde); }
+.outcome--success > strong:first-child { color: var(--terraverde); }
+.outcome--warning { border-left-color: var(--syn-special); }
+.outcome--warning > strong:first-child { color: var(--syn-special); }
+.err { color: var(--cinabro); }
+.ok { color: var(--terraverde); }
+
+/* ---- Navigation: the lead surface, beside the page ---- */
+
+.lead { background: var(--surface-lead); color: var(--ink); }
+.lead ul { list-style: none; margin: 0; padding: 0; }
+.lead a {
+  display: block; font: var(--type-label); color: var(--ink); text-decoration: none;
+  padding: var(--space-1) var(--space-4); border-left: var(--border-2) solid transparent;
+}
+.lead a:hover { text-decoration: underline; text-decoration-thickness: var(--border-1); }
+.lead a[aria-current="page"] {
+  background: var(--surface-lead-strong); border-left-color: var(--ink); font-weight: 700;
+}
+.lead__group { font: var(--type-caption); color: var(--ink-muted); text-transform: uppercase;
+               letter-spacing: 0.08em; padding: var(--space-4) var(--space-4) var(--space-1); }
+.bar {
+  display: flex; align-items: center; gap: var(--space-4); padding: var(--space-2) var(--space-4);
+  background: var(--surface-lead); border-bottom: var(--border-2) solid var(--surface-lead-strong);
+}
+.tabs { display: flex; gap: var(--space-1); border-bottom: var(--border-1) solid var(--line);
+        padding: 0; margin: 0; list-style: none; }
+.tabs a { display: block; font: var(--type-label); color: var(--ink-muted); text-decoration: none;
+          padding: var(--space-2) var(--space-4); border-bottom: var(--border-2) solid transparent; }
+.tabs a:hover { color: var(--ink); }
+.tabs a[aria-current="page"], .tabs a[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+
+/* ---- Tables: a field of reading; the head leads ---- */
+
+.table { border-collapse: collapse; background: var(--surface); }
+.table th { font: var(--type-label); text-align: left; background: var(--surface-lead);
+            padding: var(--space-2) var(--space-3); vertical-align: bottom; }
+.table td { padding: var(--space-2) var(--space-3); vertical-align: top;
+            border-bottom: var(--border-1) solid var(--line); }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--font-mono); font-size: 0.85em; }
+.table--dense { font: var(--type-body-small); }
+.table--dense th { font: var(--type-caption); }
+
+/* ---- Badges and chips: a badge is read (squared), a chip is pressed (round) ---- */
+
+.badge { display: inline-block; font: var(--type-caption); padding: 0 var(--space-2);
+         background: var(--surface-sunken); color: var(--ink); border-radius: var(--radius-0); }
+.badge--error   { background: var(--cinabro); color: var(--on-primary); }
+.badge--success { background: var(--terraverde); color: var(--on-primary); }
+.chip {
+  display: inline-flex; align-items: center; gap: var(--space-1); font: var(--type-caption);
+  padding: var(--space-1) var(--space-3); border: var(--border-1) solid var(--ink);
+  border-radius: var(--radius-paren); background: transparent; color: var(--ink); cursor: pointer;
+  transition: background-color var(--duration-short) var(--easing-standard);
+}
+.chip:hover { background: var(--surface-raised); }
+.chip[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+
+/* ---- Dialogs and disclosures: one level up, an edge of ink ---- */
+
+dialog, .dialog { background: var(--surface-raised); color: var(--ink); border: var(--border-2) solid var(--ink);
+                  border-radius: var(--radius-0); padding: var(--space-6); max-width: var(--measure); }
+dialog::backdrop { background: color-mix(in srgb, var(--surface) 80%, transparent); }
+details > summary { font: var(--type-label); cursor: pointer; }
+
+/* ---- Motion: none for who asked for none ---- */
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .chip { transition-duration: var(--duration-instant); }
+}

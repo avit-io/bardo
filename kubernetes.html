@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<!-- 2026-12-17 Thu 14:00 -->
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>kubernetes</title>
+<meta name="author" content="Nix build user" />
+<meta name="generator" content="Org Mode" />
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="ocra.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="preamble" class="status">
+<nav><a href="index.html">Bardo</a></nav>
+</div>
+<div id="content" class="content">
+<header>
+<h1 class="title">kubernetes</h1>
+<p class="subtitle" role="doc-subtitle">Kubernetes: what a container answers, asked from inside</p>
+</header><nav id="table-of-contents" role="doc-toc">
+<h2>Indice</h2>
+<div id="text-table-of-contents" role="doc-toc">
+<ul>
+<li><a href="#orgbeb9781">Che cosa offre</a>
+<ul>
+<li><a href="#org61b6966"><code>(bardo-kubernetes-http namespace workload container port)</code></a></li>
+</ul>
+</li>
+</ul>
+</div>
+</nav>
+<p>
+Il modulo <code>bardo.lib.modules.kubernetes</code>, in <a href="https://github.com/avit-io/bardo/tree/main/providers/kubernetes">providers/kubernetes/</a>.
+</p>
+
+<p>
+The access to a cluster is a kubeconfig, as a verb gets it in a secret word; it goes to
+kubectl on its standard input.
+</p>
+<div id="outline-container-orgbeb9781" class="outline-2">
+<h2 id="orgbeb9781">Che cosa offre</h2>
+<div class="outline-text-2" id="text-orgbeb9781">
+</div>
+<div id="outline-container-org61b6966" class="outline-3">
+<h3 id="org61b6966"><code>(bardo-kubernetes-http namespace workload container port)</code></h3>
+<div class="outline-text-3" id="text-org61b6966">
+<p>
+How to ask by HTTP CONTAINER of WORKLOAD, as statefulset/NAME, in NAMESPACE.
+It is a function of the access to the cluster and of a path, which gives what is
+answered there at localhost:PORT.  It is asked from inside, with the wget of its
+image: exec goes by the kubelet, as logs do, and the control plane need not
+reach the pod.
+</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

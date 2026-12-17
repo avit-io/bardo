@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<!-- 2026-12-17 Thu 14:00 -->
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>red</title>
+<meta name="author" content="Nix build user" />
+<meta name="generator" content="Org Mode" />
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="ocra.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="preamble" class="status">
+<nav><a href="index.html">Bardo</a></nav>
+</div>
+<div id="content" class="content">
+<header>
+<h1 class="title">red</h1>
+<p class="subtitle" role="doc-subtitle">The traffic of the services, RED: rate, errors, duration</p>
+</header><nav id="table-of-contents" role="doc-toc">
+<h2>Indice</h2>
+<div id="text-table-of-contents" role="doc-toc">
+<ul>
+<li><a href="#orgf17dd51">Che cosa offre</a>
+<ul>
+<li><a href="#org2f2d3c0"><code>bardo-red-traefik</code></a></li>
+<li><a href="#orgd22432f"><code>bardo-red-nginx</code></a></li>
+<li><a href="#org0201e08"><code>(bardo-red-busy pairs where frontier)</code></a></li>
+<li><a href="#org53c3397"><code>(bardo-red-failing pairs where frontier)</code></a></li>
+<li><a href="#org296a6de"><code>(bardo-red-slow pairs where frontier)</code></a></li>
+</ul>
+</li>
+</ul>
+</div>
+</nav>
+<p>
+Il modulo <code>bardo.lib.modules.red</code>, in <a href="https://github.com/avit-io/bardo/tree/main/concepts/red">concepts/red/</a>.
+</p>
+
+<p>
+RED is of every service behind one frontier, as who observes the traffic sees it:
+<code>bardo-red-busy</code> the rate, <code>bardo-red-failing</code> the errors, <code>bardo-red-slow</code> the duration.
+Each is what a verb gives, of its words as it has them, PAIRS; of WHERE, how Prometheus is
+reached (<code>bardo-prometheus-query</code>); and of FRONTIER, a function of nothing that gives a plist:
+</p>
+
+<div class="org-src-container">
+<pre class="src src-elisp"><code>(:requests SERIES :code LABEL :duration SERIES :label LABEL :select SELECTOR)
+</code></pre>
+</div>
+
+<p>
+the first three are of the observer, <code>bardo-red-traefik</code> or <code>bardo-red-nginx</code>; LABEL names the
+service, and SELECTOR keeps the series that count.  Both are of who calls:
+</p>
+
+<div class="org-src-container">
+<pre class="src src-elisp"><code>(defun shop-busy (pairs _input)
+  (bardo-red-busy pairs shop-prometheus
+                  (lambda () `(:label "service" :select "job=\"edge\"" ,@bardo-red-traefik))))
+</code></pre>
+</div>
+
+<p>
+FRONTIER is asked after the words are found right: a wrong call asks nothing.
+</p>
+<div id="outline-container-orgf17dd51" class="outline-2">
+<h2 id="orgf17dd51">Che cosa offre</h2>
+<div class="outline-text-2" id="text-orgf17dd51">
+</div>
+<div id="outline-container-org2f2d3c0" class="outline-3">
+<h3 id="org2f2d3c0"><code>bardo-red-traefik</code></h3>
+<div class="outline-text-3" id="text-org2f2d3c0">
+<p>
+The series of Traefik: the requests, the label of their code, their duration.
+</p>
+</div>
+</div>
+<div id="outline-container-orgd22432f" class="outline-3">
+<h3 id="orgd22432f"><code>bardo-red-nginx</code></h3>
+<div class="outline-text-3" id="text-orgd22432f">
+<p>
+The series of ingress-nginx, as =bardo-red-traefik=s of Traefik.
+</p>
+</div>
+</div>
+<div id="outline-container-org0201e08" class="outline-3">
+<h3 id="org0201e08"><code>(bardo-red-busy pairs where frontier)</code></h3>
+<div class="outline-text-3" id="text-org0201e08">
+<p>
+The requests a second of each service over a window, and the same a week before.
+PAIRS has <code>window</code> and <code>access</code>; see the commentary for WHERE and FRONTIER.
+It gives (:window :services), each (:service :rps :before-rps :change).
+</p>
+</div>
+</div>
+<div id="outline-container-org53c3397" class="outline-3">
+<h3 id="org53c3397"><code>(bardo-red-failing pairs where frontier)</code></h3>
+<div class="outline-text-3" id="text-org53c3397">
+<p>
+The services whose share of answers 5xx is over a share, over a window.
+PAIRS has <code>over</code>, a percentage; <code>least</code>, the requests a second below which a
+service is not counted; <code>window</code> and <code>access</code>.  See the commentary for WHERE
+and FRONTIER.  It gives (:over :least-rps :window :count :services), each
+(:service :errors-share :errors-rps :rps).
+</p>
+</div>
+</div>
+<div id="outline-container-org296a6de" class="outline-3">
+<h3 id="org296a6de"><code>(bardo-red-slow pairs where frontier)</code></h3>
+<div class="outline-text-3" id="text-org296a6de">
+<p>
+The services whose latency at a quantile is over a latency, over a window.
+PAIRS has <code>quantile</code>, <code>over</code>, <code>window</code> and <code>access</code>; see the commentary for
+WHERE and FRONTIER.  It gives (:quantile :over :window :count :services), each
+(:service :latency-seconds).
+</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

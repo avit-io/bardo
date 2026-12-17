@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<!-- 2026-12-17 Thu 14:00 -->
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>login-aws</title>
+<meta name="author" content="Nix build user" />
+<meta name="generator" content="Org Mode" />
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="ocra.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="preamble" class="status">
+<nav><a href="index.html">Bardo</a></nav>
+</div>
+<div id="content" class="content">
+<header>
+<h1 class="title">login-aws</h1>
+<p class="subtitle" role="doc-subtitle">The ways of <code>login</code> into AWS: a registry of ECR, a cluster of EKS</p>
+</header><nav id="table-of-contents" role="doc-toc">
+<h2>Indice</h2>
+<div id="text-table-of-contents" role="doc-toc">
+<ul>
+<li><a href="#orgb1b698c">Che cosa offre</a>
+<ul>
+<li><a href="#org461a46b"><code>bardo-login-ecr</code></a></li>
+<li><a href="#org83be4e4"><code>bardo-login-eks</code></a></li>
+</ul>
+</li>
+</ul>
+</div>
+</nav>
+<p>
+Il modulo <code>bardo.lib.modules.login-aws</code>, in <a href="https://github.com/avit-io/bardo/tree/main/concepts/login-aws">concepts/login-aws/</a>.
+</p>
+
+<p>
+Each is a <code>bardo-login-way</code>: what <code>bardo-aws</code> gives, for the place that is asked.
+</p>
+
+<div class="org-src-container">
+<pre class="src src-elisp"><code>(concione-verb-main (append shop-verbs (list (bardo-login bardo-login-ecr bardo-login-eks))))
+</code></pre>
+</div>
+<div id="outline-container-orgb1b698c" class="outline-2">
+<h2 id="orgb1b698c">Che cosa offre</h2>
+<div class="outline-text-2" id="text-orgb1b698c">
+</div>
+<div id="outline-container-org461a46b" class="outline-3">
+<h3 id="org461a46b"><code>bardo-login-ecr</code></h3>
+<div class="outline-text-3" id="text-org461a46b">
+<p>
+The way into a registry of ECR: the access is the password for its region.
+</p>
+</div>
+</div>
+<div id="outline-container-org83be4e4" class="outline-3">
+<h3 id="org83be4e4"><code>bardo-login-eks</code></h3>
+<div class="outline-text-3" id="text-org83be4e4">
+<p>
+The way into a cluster of EKS: the access is a kubeconfig with a token of EKS.
+</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

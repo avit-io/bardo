@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<!-- 2026-12-17 Thu 14:00 -->
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>slo</title>
+<meta name="author" content="Nix build user" />
+<meta name="generator" content="Org Mode" />
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="ocra.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="preamble" class="status">
+<nav><a href="index.html">Bardo</a></nav>
+</div>
+<div id="content" class="content">
+<header>
+<h1 class="title">slo</h1>
+<p class="subtitle" role="doc-subtitle">The budget of a promise, and how fast it is spent</p>
+</header><nav id="table-of-contents" role="doc-toc">
+<h2>Indice</h2>
+<div id="text-table-of-contents" role="doc-toc">
+<ul>
+<li><a href="#org4c5137f">Che cosa offre</a>
+<ul>
+<li><a href="#org1779817"><code>(bardo-slo-burn error budget)</code></a></li>
+</ul>
+</li>
+</ul>
+</div>
+</nav>
+<p>
+Il modulo <code>bardo.lib.modules.slo</code>, in <a href="https://github.com/avit-io/bardo/tree/main/concepts/slo">concepts/slo/</a>.
+</p>
+
+<p>
+A burn is the error of a promise over a window against its budget, over the same window.
+Who measured the error, and how, is not asked:
+</p>
+
+<div class="org-src-container">
+<pre class="src src-elisp"><code>(bardo-slo-burn 0.0004 0.001)  ; (:burn 0.4 :left 0.6)
+</code></pre>
+</div>
+<div id="outline-container-org4c5137f" class="outline-2">
+<h2 id="org4c5137f">Che cosa offre</h2>
+<div class="outline-text-2" id="text-org4c5137f">
+</div>
+<div id="outline-container-org1779817" class="outline-3">
+<h3 id="org1779817"><code>(bardo-slo-burn error budget)</code></h3>
+<div class="outline-text-3" id="text-org1779817">
+<p>
+How much of BUDGET is spent by ERROR, both from 0 to 1: (:burn BURN :left LEFT).
+BURN 1 spends exactly the budget of the window that ERROR is of; LEFT is 1
+minus it.  Both are nil if ERROR is, or if there is no budget: not known.
+</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

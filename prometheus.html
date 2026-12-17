@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<!-- 2026-12-17 Thu 14:00 -->
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>prometheus</title>
+<meta name="author" content="Nix build user" />
+<meta name="generator" content="Org Mode" />
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="ocra.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="preamble" class="status">
+<nav><a href="index.html">Bardo</a></nav>
+</div>
+<div id="content" class="content">
+<header>
+<h1 class="title">prometheus</h1>
+<p class="subtitle" role="doc-subtitle">How a Prometheus is asked, and how far back it keeps</p>
+</header><nav id="table-of-contents" role="doc-toc">
+<h2>Indice</h2>
+<div id="text-table-of-contents" role="doc-toc">
+<ul>
+<li><a href="#org4fa9768">Che cosa offre</a>
+<ul>
+<li><a href="#org3b805c5"><code>(bardo-prometheus-query where access query)</code></a></li>
+<li><a href="#org5a10e05"><code>(bardo-prometheus-by label samples)</code></a></li>
+<li><a href="#orgefc8c1c"><code>(bardo-prometheus-horizon where)</code></a></li>
+<li><a href="#orgcabb465"><code>(bardo-prometheus-window verb text)</code></a></li>
+</ul>
+</li>
+</ul>
+</div>
+</nav>
+<p>
+Il modulo <code>bardo.lib.modules.prometheus</code>, in <a href="https://github.com/avit-io/bardo/tree/main/providers/prometheus">providers/prometheus/</a>.
+</p>
+
+<p>
+How a Prometheus is reached is of who calls: a function of the access and of a path, that
+gives what it answers there.  In a pod, it is of <code>bardo-kubernetes</code>:
+</p>
+
+<div class="org-src-container">
+<pre class="src src-elisp"><code>(defconst shop-prometheus
+  (bardo-kubernetes-http "monitoring" "statefulset/prometheus" "prometheus" 9090))
+</code></pre>
+</div>
+
+<p>
+and who has the access, as <code>login</code> gives it, asks it a query:
+</p>
+
+<div class="org-src-container">
+<pre class="src src-elisp"><code>(bardo-prometheus-query shop-prometheus access "sum by (service) (rate(requests_total[1h]))")
+</code></pre>
+</div>
+
+<p>
+Which series there are is of who records them, and is not said here.
+</p>
+<div id="outline-container-org4fa9768" class="outline-2">
+<h2 id="org4fa9768">Che cosa offre</h2>
+<div class="outline-text-2" id="text-org4fa9768">
+</div>
+<div id="outline-container-org3b805c5" class="outline-3">
+<h3 id="org3b805c5"><code>(bardo-prometheus-query where access query)</code></h3>
+<div class="outline-text-3" id="text-org3b805c5">
+<p>
+The vector that QUERY gives now: the samples, (LABELS . VALUE), LABELS an alist.
+It asks Prometheus WHERE, reached with ACCESS.  A sample that is no number, as
+NaN where there was nothing to divide by, is not known, and is left out: it is
+not 0.
+</p>
+</div>
+</div>
+<div id="outline-container-org5a10e05" class="outline-3">
+<h3 id="org5a10e05"><code>(bardo-prometheus-by label samples)</code></h3>
+<div class="outline-text-3" id="text-org5a10e05">
+<p>
+SAMPLES by LABEL, a symbol: an alist from its text to the value.
+</p>
+</div>
+</div>
+<div id="outline-container-orgefc8c1c" class="outline-3">
+<h3 id="orgefc8c1c"><code>(bardo-prometheus-horizon where)</code></h3>
+<div class="outline-text-3" id="text-orgefc8c1c">
+<p>
+The verb <code>horizon</code> of the Prometheus WHERE, for <code>concione-verb-main</code>.
+</p>
+</div>
+</div>
+<div id="outline-container-orgcabb465" class="outline-3">
+<h3 id="orgcabb465"><code>(bardo-prometheus-window verb text)</code></h3>
+<div class="outline-text-3" id="text-orgcabb465">
+<p>
+TEXT, a window as 7d; if it is not one, VERB, its name, ends as a wrong call.
+</p>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>
