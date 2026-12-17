@@ -270,6 +270,9 @@ The frontier is that of Traefik, its service in the label service."
 (defconst bardo-test--pages-build
   '("gh" "api" "--method" "POST" "repos/avit-io/bardo/pages/builds"))
 
+(defconst bardo-test--pages-source
+  '("gh" "api" "repos/avit-io/bardo/pages" "--jq" ".build_type + \" \" + .source.branch"))
+
 (defconst bardo-test--published
   (let ((git `("git" "--git-dir" ,bardo-test--git "--work-tree" ,bardo-test--site
                "-c" "user.name=bardo" "-c" "user.email=bardo@localhost"
@@ -279,6 +282,7 @@ The frontier is that of Traefik, its service in the label service."
       ((,@git "add" "--all") . (ok ""))
       ((,@git "commit" "--quiet" "--message" ,(concat "The site at " bardo-test--rev)) . (ok ""))
       ((,@git "push" "--force" "--quiet" "https://github.com/avit-io/bardo" "HEAD:refs/heads/gh-pages") . (ok ""))
+      (,bardo-test--pages-source . (ok "legacy gh-pages\n"))
       (,bardo-test--pages-build . (ok ""))))
   "The world in which the site of the bard is published.")
 
@@ -290,20 +294,21 @@ The frontier is that of Traefik, its service in the label service."
   (should (equal (bardo-test--pages bardo-test--published bardo-test--rev)
                  '("\"https://avit-io.github.io/bardo/\"\n" "" 0)))
   ;; Predicted, nothing is pushed: what is missing from the world is not asked.
-  (should (equal (car (bardo-test--pages (seq-take bardo-test--published 1) bardo-test--rev "--predict"))
+  (should (equal (car (bardo-test--pages (list (car bardo-test--published) (assoc bardo-test--pages-source bardo-test--published)) bardo-test--rev "--predict"))
                  "\"https://avit-io.github.io/bardo/\"\n"))
   ;; A tree with changes not committed has no site to publish, and a site is one of the store.
   (should (equal (bardo-test--pages bardo-test--published)
                  '("" "pages: the tree has changes that are not committed: a site is of a commit\n" 1)))
   (should (equal (nth 2 (bardo-test--verb (bardo-github-pages "avit-io/bardo") '("site=/home") nil bardo-test--rev)) 2)))
 
-(ert-deftest bardo-pages-says-that-github-does-not-build ()
-  (pcase-let ((`(,out ,err ,code)
-               (bardo-test--pages `((,bardo-test--pages-build . (err (exit 1 "" "gh: Not Found (HTTP 404)\n")))
-                                    ,@(butlast bardo-test--published))
-                                  bardo-test--rev)))
-    (should (equal (list out code) '("" 1)))
-    (should (string-search "is pushed, but GitHub does not build it: gh: Not Found (HTTP 404)" err))))
+(ert-deftest bardo-pages-says-that-github-serves-something-else ()
+  ;; Of main, or by an action, the build may go well: what is online is not this site.
+  (dolist (source '((ok "legacy main\n") (ok "workflow main\n") (err (exit 1 "" "gh: Not Found (HTTP 404)\n"))))
+    (pcase-let ((`(,out ,err ,code)
+                 (bardo-test--pages (cons (cons bardo-test--pages-source source) bardo-test--published)
+                                    bardo-test--rev)))
+      (should (equal (list out code) '("" 1)))
+      (should (string-search "does not serve the branch gh-pages of avit-io/bardo" err)))))
 
 ;;;; The functions of ci/, through the gateway
 

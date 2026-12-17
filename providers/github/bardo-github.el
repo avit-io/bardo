@@ -93,6 +93,15 @@ For `concione-verb-main'."
     (funcall git "push" "--force" "--quiet" (concat "https://github.com/" repository)
              "HEAD:refs/heads/gh-pages")))
 
+(defun bardo-github--pages-source (repository)
+  "What GitHub Pages serves of REPOSITORY, \"legacy BRANCH\"; nil if nothing.
+Only legacy, Deploy from a branch, serves a branch.  From another branch the
+build goes well too, and what is online is another site."
+  (condition-case nil
+      (concione-ask `("gh" "api" ,(format "repos/%s/pages" repository)
+                      "--jq" ".build_type + \" \" + .source.branch"))
+    (concione-command nil)))
+
 (defun bardo-github-pages (repository)
   "The verb `pages' of the REPOSITORY on GitHub, OWNER/NAME.
 For `concione-verb-main'."
@@ -110,12 +119,10 @@ For `concione-verb-main'."
             (unless rev
               (concione-fail "pages: the tree has changes that are not committed: a site is of a commit"))
             (bardo-github--pages-push site (concat "The site at " rev) repository)
-            (condition-case why
-                (concione-live `("gh" "api" "--method" "POST" ,(format "repos/%s/pages/builds" repository)))
-              (concione-command
-               (concione-fail (format "pages: gh-pages of %s is pushed, but GitHub does not build it: %s
-In Settings, Pages, the source must be the branch gh-pages"
-                                      repository (string-trim (nth 3 why))))))
+            (unless (equal (bardo-github--pages-source repository) "legacy gh-pages")
+              (concione-fail (format "pages: GitHub does not serve the branch gh-pages of %s:
+in Settings, Pages, the source must be: Deploy from a branch, gh-pages, / (root)" repository)))
+            (concione-live `("gh" "api" "--method" "POST" ,(format "repos/%s/pages/builds" repository)))
             (bardo-github--pages-url repository)))))
 
 (provide 'bardo-github)
