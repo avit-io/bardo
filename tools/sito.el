@@ -8,7 +8,8 @@
 ;;
 ;;   emacs --batch -Q -l tools/sito.el -f bardo-sito-build DEST OCRA.CSS MODULE...
 ;;
-;; In the index, the line `# moduli' becomes the list of the modules.
+;; A MODULE is its directory, LEVEL/NAME.  In the index, the line `# LEVEL' becomes the list of
+;; the modules of that level.
 
 ;;; Code:
 
@@ -32,11 +33,12 @@
 
 ;;;; The modules, as they say themselves
 
-(defun bardo-sito-modules (names)
-  "The modules NAMES: an alist from each name to its main file, NAME/bardo-NAME.el."
-  (seq-map (lambda (name)
-             (cons name (expand-file-name (format "%s/bardo-%s.el" name name) bardo-sito-root)))
-           names))
+(defun bardo-sito-modules (dirs)
+  "The modules in DIRS, each LEVEL/NAME: an alist from NAME to its main file."
+  (seq-map (lambda (dir)
+             (let ((name (file-name-nondirectory dir)))
+               (cons name (expand-file-name (format "%s/bardo-%s.el" dir name) bardo-sito-root))))
+           dirs))
 
 (defun bardo-sito--forms (file)
   "The forms of FILE, read and never evaluated."
@@ -104,13 +106,18 @@ A name with -- in it is of the module itself, and is not said."
       (format "(%s)" (string-join (cons (symbol-name name) (seq-map #'symbol-name args)) " "))
     (symbol-name name)))
 
+(defun bardo-sito--dir (file)
+  "The directory of FILE, the main one of a module: LEVEL/NAME."
+  (directory-file-name (file-relative-name (file-name-directory file) bardo-sito-root)))
+
 (defun bardo-sito-module-org (name file)
   "The page of the module NAME, whose main file is FILE, in Org."
   (concat
    (format "#+title: %s\n" name)
    (format "#+subtitle: %s\n\n" (bardo-sito--prose (or (bardo-sito--summary file) "")))
-   (format "Il modulo =bardo.lib.modules.%s=, in [[https://github.com/avit-io/bardo/tree/main/%s][%s/]].\n\n"
-           name name name)
+   (let ((dir (bardo-sito--dir file)))
+     (format "Il modulo =bardo.lib.modules.%s=, in [[https://github.com/avit-io/bardo/tree/main/%s][%s/]].\n\n"
+             name dir dir))
    (bardo-sito--blocks (bardo-sito--commentary file))
    "\n\n* Che cosa offre\n"
    (mapconcat (pcase-lambda (`(,kind ,name ,args ,doc))
@@ -121,18 +128,20 @@ A name with -- in it is of the module itself, and is not said."
               "")))
 
 (defun bardo-sito-index-org (modules)
-  "The index, in Org: sito/index.org with the list of MODULES in it."
-  (let ((list (mapconcat (pcase-lambda (`(,name . ,file))
-                           (format "- [[file:%s.org][=%s=]]: %s" name name
-                                   (bardo-sito--prose (or (bardo-sito--summary file) ""))))
-                         modules
-                         "\n")))
-    (with-temp-buffer
-      (insert-file-contents (expand-file-name "sito/index.org" bardo-sito-root))
-      (unless (search-forward "\n# moduli\n" nil t)
-        (error "sito/index.org has no line `# moduli'"))
-      (replace-match (concat "\n" list "\n") t t)
-      (buffer-string))))
+  "The index, in Org: sito/index.org with the lists of MODULES, by level, in it."
+  (with-temp-buffer
+    (insert-file-contents (expand-file-name "sito/index.org" bardo-sito-root))
+    (pcase-dolist (`(,level . ,modules)
+                   (seq-group-by (lambda (module) (file-name-directory (bardo-sito--dir (cdr module)))) modules))
+      (let ((list (mapconcat (pcase-lambda (`(,name . ,file))
+                               (format "- [[file:%s.org][=%s=]]: %s" name name
+                                       (bardo-sito--prose (or (bardo-sito--summary file) ""))))
+                             modules "\n"))
+            (line (format "\n# %s\n" (directory-file-name level))))
+        (goto-char (point-min))
+        (unless (search-forward line nil t) (error "sito/index.org has no line `%s'" (string-trim line)))
+        (replace-match (concat "\n" list "\n") t t)))
+    (buffer-string)))
 
 ;;;; The pages
 
@@ -158,12 +167,12 @@ A name with -- in it is of the module itself, and is not said."
 
 (defun bardo-sito-build ()
   "Write the site of the modules into DEST, with OCRA.CSS.
-DEST, OCRA.CSS and the names of the modules are the command line."
-  (pcase-let ((`(,dest ,ocra . ,names) command-line-args-left))
+DEST, OCRA.CSS and the directories of the modules are the command line."
+  (pcase-let ((`(,dest ,ocra . ,dirs) command-line-args-left))
     (setq command-line-args-left nil)
-    (unless names (error "Usage: -f bardo-sito-build DEST OCRA.CSS MODULE..."))
+    (unless dirs (error "Usage: -f bardo-sito-build DEST OCRA.CSS MODULE..."))
     (make-directory dest t)
-    (let ((modules (bardo-sito-modules names))
+    (let ((modules (bardo-sito-modules dirs))
           (write (lambda (page html)
                    (with-temp-file (expand-file-name page dest) (insert html))
                    (message "%s" page))))

@@ -25,7 +25,9 @@
         } ''
         export HOME=$TMPDIR
         emacs --batch -Q -L ${concione.inputs.ocra}/lisp -l ocra -f ocra-batch css > ocra.css
-        emacs --batch -Q -l $src/tools/sito.el -f bardo-sito-build $out ocra.css ${toString (builtins.attrNames bardo.modules)}
+        emacs --batch -Q -l $src/tools/sito.el -f bardo-sito-build $out ocra.css ${toString
+          (map (name: "providers/${name}") (builtins.attrNames bardo.providers)
+            ++ map (name: "concepts/${name}") (builtins.attrNames bardo.concepts))}
         touch $out/.nojekyll
       '';
 
@@ -53,8 +55,8 @@
         inherit site;
         # Its CI and its CD: a gateway that knows the bard, and the functions of ci/.  The
         # workflow of GitHub calls it, and so does who wants to do by hand what CI does:
-        # nix run .#ci -- '(check :at "main")'
-        ci = concione.lib.gateway pkgs { catalog = ./ci/catalog.eld; functions = ./ci/functions.el; };
+        # nix run .#concione -- '(check :at "main")'
+        concione = concione.lib.gateway pkgs { catalog = ./ci/catalog.eld; functions = ./ci/functions.el; };
       };
 
       checks.${system} = {

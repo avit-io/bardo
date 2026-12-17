@@ -1,18 +1,34 @@
-# The modules of the bard, and what each needs: its Lisp, the programs that it runs, and the
-# modules that it requires.  A repository names those it uses, and what they need comes along.
+# The modules of the bard, in two levels, and what each needs: its Lisp, the programs that it
+# runs, and the modules that it requires.  A repository names those it uses, and what they need
+# comes along.
 let
-  modules = {
-    login = { lisp = ./login; programs = _: [ ]; uses = [ ]; };
-    aws = { lisp = ./aws; programs = pkgs: [ pkgs.awscli2 ]; uses = [ modules.login ]; };
-    azure = { lisp = ./azure; programs = pkgs: [ pkgs.azure-cli ]; uses = [ modules.login ]; };
-    prometheus = { lisp = ./prometheus; programs = pkgs: [ pkgs.kubectl ]; uses = [ ]; };
-    slo = { lisp = ./slo; programs = _: [ ]; uses = [ modules.prometheus ]; };
-    nix = { lisp = ./nix; programs = pkgs: [ pkgs.nix ]; uses = [ ]; };
-    github = { lisp = ./github; programs = pkgs: [ pkgs.gh pkgs.git pkgs.coreutils ]; uses = [ ]; };
+  # A provider is a technology: it runs programs, and requires no other module.  So it is used
+  # alone, and knows none of the concepts.
+  provider = lisp: programs: { inherit lisp programs; uses = [ ]; };
+  # A concept runs no program of its own.  What binds one to a provider is a module apart, as
+  # login-aws: another provider is another module, and the concept is not touched.
+  concept = lisp: uses: { inherit lisp uses; programs = _: [ ]; };
+
+  providers = {
+    aws = provider ./providers/aws (pkgs: [ pkgs.awscli2 ]);
+    azure = provider ./providers/azure (pkgs: [ pkgs.azure-cli ]);
+    github = provider ./providers/github (pkgs: [ pkgs.gh pkgs.git pkgs.coreutils ]);
+    kubernetes = provider ./providers/kubernetes (pkgs: [ pkgs.kubectl ]);
+    nix = provider ./providers/nix (pkgs: [ pkgs.nix ]);
+    prometheus = provider ./providers/prometheus (_: [ ]);
+  };
+
+  concepts = {
+    login = concept ./concepts/login [ ];
+    login-aws = concept ./concepts/login-aws [ concepts.login providers.aws ];
+    login-azure = concept ./concepts/login-azure [ concepts.login providers.azure ];
+    red = concept ./concepts/red [ providers.prometheus ];
+    slo = concept ./concepts/slo [ ];
   };
 in
 {
-  inherit modules;
+  inherit providers concepts;
+  modules = providers // concepts;
 
   # What `concione.lib.object' takes, of the modules USES and of those they use, each once.
   # A module may be of who calls: it is the same three things.
