@@ -11,6 +11,7 @@
 (require 'bardo-slo)
 (require 'bardo-flake)
 (require 'bardo-github)
+(require 'bardo-pages)
 
 (defconst bardo-test--arn "arn:aws:eks:eu-west-1:1234:cluster/shop-blue")
 (defconst bardo-test--aks
@@ -252,6 +253,37 @@ The frontier is that of Traefik, its service in the label service."
                                             `((,bardo-test--tag . (err (exit 4 "" "HTTP 401: Bad credentials\n"))))
                                             bardo-test--rev))
                    1))))
+
+(defconst bardo-test--git "/tmp/tmp.git")
+(defconst bardo-test--site "/nix/store/x-bardo-site")
+
+(defconst bardo-test--published
+  (let ((here `("git" "--git-dir" ,bardo-test--git "--work-tree" ,bardo-test--site
+                "-c" "user.name=bardo" "-c" "user.email=bardo@users.noreply.github.com")))
+    `((("nix" "--extra-experimental-features" "nix-command flakes" "build" "--no-link" "--print-out-paths"
+        "/nix/store/x-source#site")
+       . (ok ,(concat bardo-test--site "\n")))
+      (("mktemp" "-d") . (ok ,(concat bardo-test--git "\n")))
+      (("git" "--git-dir" ,bardo-test--git "init" "--quiet") . (ok ""))
+      ((,@here "add" "--all") . (ok ""))
+      ((,@here "commit" "--quiet" "--message" ,(concat "The site at " bardo-test--rev)) . (ok ""))
+      (("git" "--git-dir" ,bardo-test--git "-c" "credential.helper=" "-c" "credential.helper=!gh auth git-credential"
+        "push" "--force" "--quiet" "https://github.com/avit-io/bardo" "HEAD:refs/heads/gh-pages")
+       . (ok ""))))
+  "The world in which the site of the bard is published.")
+
+(ert-deftest bardo-publish-makes-the-site-of-the-commit-the-branch-gh-pages ()
+  (let ((publish (bardo-publish "avit-io/bardo")))
+    (should (equal (bardo-test--verb publish nil bardo-test--published bardo-test--rev)
+                   '("\"https://avit-io.github.io/bardo/\"\n" "" 0)))
+    ;; Predicted, the site is built and nothing is pushed: what is missing from the world is
+    ;; not asked.
+    (should (equal (car (bardo-test--verb publish '("--predict") (seq-take bardo-test--published 2)
+                                          bardo-test--rev))
+                   "\"https://avit-io.github.io/bardo/\"\n"))
+    ;; A tree with changes not committed has no site to publish.
+    (should (equal (bardo-test--verb publish nil bardo-test--published)
+                   '("" "publish: the tree has changes that are not committed: a site is of a commit\n" 1)))))
 
 (provide 'bardo-test)
 ;;; bardo-test.el ends here

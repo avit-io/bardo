@@ -2,6 +2,10 @@
 # and at which commit.  What is done is in ci/functions.el, and by hand it is the same:
 #   nix run .#ci -- '(check :at "main")'
 #   nix run .#ci -- --dry-run '(release :version "0.3.0")'
+#   nix run .#ci -- --dry-run '(publish)'
+#
+# A pull request is checked.  A push on main is checked and its site published: --yes is
+# said only there, and the function publish takes main and no other branch.
 name: ci
 
 on:
@@ -25,7 +29,7 @@ concurrency:
 
 jobs:
   check:
-    if: github.event_name != 'workflow_dispatch' || inputs.version == ''
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.version == '')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -37,10 +41,27 @@ jobs:
           extra_nix_config: access-tokens = github.com=${{ github.token }}
       - name: concione '(check)'
         env:
-          # The commit that was pushed, or the head of the pull request: the gateway asks the
+          # The head of the pull request, or the commit of a run by hand: the gateway asks the
           # bard there, as GitHub has it.
           AT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: nix run .#ci --no-update-lock-file -- --story "(check :at \"$AT\")"
+
+  publish:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+        with:
+          extra_nix_config: access-tokens = github.com=${{ github.token }}
+      - name: concione --yes '(publish)'
+        env:
+          # The credential the verb publish is run with: gh takes it, and git asks gh.
+          GH_TOKEN: ${{ github.token }}
+        run: nix run .#ci --no-update-lock-file -- --story --yes '(publish)'
 
   release:
     if: github.event_name == 'workflow_dispatch' && inputs.version != ''

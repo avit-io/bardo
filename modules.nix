@@ -9,6 +9,7 @@ let
     slo = { lisp = ./slo; programs = _: [ ]; uses = [ modules.prometheus ]; };
     flake = { lisp = ./flake; programs = pkgs: [ pkgs.nix ]; uses = [ ]; };
     github = { lisp = ./github; programs = pkgs: [ pkgs.gh ]; uses = [ ]; };
+    pages = { lisp = ./pages; programs = pkgs: [ pkgs.nix pkgs.git pkgs.gh pkgs.coreutils ]; uses = [ ]; };
   };
 in
 {

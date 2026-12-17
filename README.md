@@ -1,5 +1,7 @@
 # Bardo
 
+Il sito: [avit-io.github.io/bardo](https://avit-io.github.io/bardo/).
+
 Verbi di tecnologie, già scritti, per i repository che rispondono a
 [Concione](https://github.com/avit-io/concione). Un repository prende quelli che gli servono e li
 offre fra i suoi.
@@ -41,6 +43,7 @@ login: no way into resourceGroups/shop/…: it takes an ECR registry, REGISTRY/N
 | `slo`   | `bardo-burn`, il budget speso; `bardo-busy`, `bardo-failing`, `bardo-slow`: traffico, errori e latenza di ogni servizio (RED) | niente |
 | `flake` | `bardo-check`, il verbo che dice se le prove del flake tengono a un commit | `nix` |
 | `github` | `bardo-release`, il verbo che rilascia una versione: il tag `vX.Y.Z` su un commit, e la release di GitHub | `gh` |
+| `pages` | `bardo-publish`, il verbo che pubblica il sito di un commit, il pacchetto `site`, sul ramo `gh-pages` | `nix`, `git`, `gh` |
 
 ## Quanto budget resta
 
@@ -76,19 +79,33 @@ sono, come si chiamano i cluster, che cosa viene dopo che cosa: quello è di chi
 
 ## La CI e la CD
 
-Il bardo si controlla e si rilascia con Concione, come chiunque usi i suoi moduli. È un oggetto con due
-verbi, `check` e `release`, presi da `flake` e `github` ([verbs.el](verbs.el)), e ha un gateway suo,
-`.#ci`, che conosce solo il bardo e le due funzioni di [ci/functions.el](ci/functions.el):
+Il bardo si controlla, si rilascia e pubblica il suo sito con Concione, come chiunque usi i suoi
+moduli. È un oggetto con tre verbi, `check`, `release` e `publish`, presi da `flake`, `github` e `pages`
+([verbs.el](verbs.el)), e ha un gateway suo, `.#ci`, che conosce solo il bardo e le funzioni di
+[ci/functions.el](ci/functions.el):
 
 ```sh
 nix run .#ci -- '(check :at "main")'                       # le prove a main, o a un commit
 nix run .#ci -- --dry-run '(release :version "0.3.0")'     # che cosa farebbe il rilascio
 nix run .#ci -- --yes '(release :version "0.3.0")'         # le prove all'ultimo main, poi il tag v0.3.0
+nix run .#ci -- --dry-run '(publish)'                      # le prove all'ultimo main, e che cosa pubblicherebbe
 ```
 
-Il [workflow](.github/workflows/ci.yml) non fa altro che mandare uno di questi messaggi: `check` a ogni
-push su `main` e a ogni pull request, al loro commit; `release` quando lo si lancia a mano da Actions
-con una versione, a secco finché non si toglie la spunta. Ciò che gira su GitHub si rifà uguale a mano.
+Il [workflow](.github/workflows/ci.yml) non fa altro che mandare uno di questi messaggi:
+
+- a ogni pull request, `check` al suo commit;
+- a ogni push su `main`, `--yes '(publish)'`: le prove e poi il sito. Solo `main`, e lo dice la funzione:
+  `publish` non prende un ramo, e `--yes` il workflow lo dà solo lì;
+- a mano da Actions, con una versione, `release`, a secco finché non si toglie la spunta.
+
+Ciò che gira su GitHub si rifà uguale a mano.
+
+## Il sito
+
+È in Org, come quello di Concione: [sito/index.org](sito/index.org), e una pagina per ogni modulo, che
+[tools/sito.el](tools/sito.el) scrive da ciò che il modulo dice di sé nel codice, il commento in testa e
+ciò che offre. Così non resta indietro. `nix build .#site` lo costruisce; è una delle prove, e un sito
+che non si costruisce fa fallire `check`. GitHub Pages lo serve dal ramo `gh-pages`.
 
 Un altro repository fa lo stesso con le stesse righe: prende `flake` e `github` fra i suoi moduli, offre
 `bardo-check` e `bardo-release` col suo nome, e scrive il suo catalogo e le sue funzioni.

@@ -4,6 +4,7 @@
 ;;
 ;;   nix run .#ci -- '(check :at "main")'
 ;;   nix run .#ci -- --dry-run '(release :version "0.3.0")'
+;;   nix run .#ci -- --dry-run '(publish)'
 
 (cl-defun check (&key (at "main"))
   "Le prove del bardo ad AT: un commit, un ramo o un tag."
@@ -17,3 +18,10 @@
   (let* ((at (pin bardo from)))
     (bardo/check :at at)
     (bardo/release :at at :version version)))
+
+(cl-defun publish (&key)
+  "Pubblica il sito dell'ultimo commit di main, se lì le prove tengono.
+Solo main: il ramo non è una parola, e chi chiama non lo sceglie."
+  (let* ((at (pin bardo "main")))
+    (bardo/check :at at)
+    (bardo/publish :at at)))
